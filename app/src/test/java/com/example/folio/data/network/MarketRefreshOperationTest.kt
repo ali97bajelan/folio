@@ -8,6 +8,7 @@ import com.example.folio.data.widget.QuoteStatus
 import com.example.folio.data.widget.WidgetConfiguration
 import com.example.folio.data.widget.WidgetKind
 import com.example.folio.data.widget.WidgetQuote
+import com.example.folio.data.widget.WatchItem
 import androidx.work.WorkInfo
 import com.example.folio.presentation.widget.WidgetLifecycleAction
 import com.example.folio.presentation.widget.requiresGlobalWidgetReconciliation
@@ -88,7 +89,7 @@ class MarketRefreshOperationTest {
             assetType = PortfolioCodes.CRYPTO,
         )
         val firstWidget = priceWidget(15, PortfolioCodes.NOBITEX, "BTC-USDT").copy(
-            markets = listOf(bitcoin, ethereum),
+            items = listOf(WatchItem.Market(bitcoin), WatchItem.Market(ethereum)),
         )
         val secondWidget = priceWidget(16, PortfolioCodes.NOBITEX, "BTC-USDT")
         val portfolioAsset = marketAsset(
@@ -127,7 +128,87 @@ class MarketRefreshOperationTest {
             .getValue(MarketKey(PortfolioCodes.NOBITEX, "ETH-USDT"))
             .single()
         assertTrue(isCurrentWidgetSelection(secondToken, listOf(firstWidget)))
-        assertFalse(isCurrentWidgetSelection(secondToken, listOf(firstWidget.copy(markets = listOf(bitcoin)))))
+        assertFalse(isCurrentWidgetSelection(secondToken, listOf(firstWidget.copy(items = listOf(WatchItem.Market(bitcoin))))))
+    }
+
+    @Test
+    fun formula_dependencies_share_one_refresh_target_per_widget_and_market() {
+        val shared = MarketSelection(
+            key = MarketKey(PortfolioCodes.NOBITEX, "BTC-USDT"),
+            displayName = "Bitcoin",
+            symbol = "BTC",
+            assetType = PortfolioCodes.CRYPTO,
+        )
+        val formulaWidget = WidgetConfiguration(
+            appWidgetId = 30,
+            kind = WidgetKind.ASSET_PRICE,
+            currency = PortfolioCodes.IRT,
+            hideTotal = false,
+            items = listOf(
+                WatchItem.Formula(
+                    formulaId = 0L,
+                    name = "Rate",
+                    expression = "@1",
+                    operands = listOf(shared),
+                ),
+            ),
+            revision = 4,
+        )
+        val mixedWidget = WidgetConfiguration(
+            appWidgetId = 31,
+            kind = WidgetKind.ASSET_PRICE,
+            currency = PortfolioCodes.IRT,
+            hideTotal = false,
+            items = listOf(
+                WatchItem.Market(shared),
+                WatchItem.Formula(
+                    formulaId = 0L,
+                    name = "Same market",
+                    expression = "@1",
+                    operands = listOf(shared),
+                ),
+            ),
+            revision = 6,
+        )
+        val assetWidget = priceWidget(32, PortfolioCodes.NOBITEX, "BTC-USDT")
+        val portfolioAsset = marketAsset(
+            id = 10,
+            symbol = "BTC",
+            provider = PortfolioCodes.NOBITEX,
+            providerSymbol = "BTCUSDT",
+        )
+
+        val targets = buildMarketRefreshTargets(
+            activeAssets = listOf(portfolioAsset),
+            configurations = listOf(formulaWidget, mixedWidget, assetWidget),
+            quoteClient = MarketQuoteClient(),
+        )
+
+        assertEquals(setOf(shared.key), targets.requestedKeys)
+        val tokens = targets.widgetSelectionsByKey.getValue(shared.key)
+        assertEquals(setOf(30, 31, 32), tokens.mapTo(mutableSetOf()) { it.appWidgetId })
+        assertEquals(3, tokens.size)
+
+        val formulaToken = tokens.single { it.appWidgetId == formulaWidget.appWidgetId }
+        assertTrue(isCurrentWidgetSelection(formulaToken, listOf(formulaWidget)))
+        assertFalse(isCurrentWidgetSelection(formulaToken, emptyList()))
+        val edited = formulaWidget.copy(
+            revision = formulaWidget.revision + 1,
+            items = listOf(WatchItem.Formula(
+                formulaId = 0L,
+                name = "Rate",
+                expression = "@1",
+                operands = listOf(
+                    MarketSelection(
+                        key = MarketKey(PortfolioCodes.NOBITEX, "ETH-USDT"),
+                        displayName = "Ethereum",
+                        symbol = "ETH",
+                        assetType = PortfolioCodes.CRYPTO,
+                    ),
+                ),
+            )),
+        )
+        assertFalse(isCurrentWidgetSelection(formulaToken, listOf(edited)))
     }
 
     @Test
@@ -160,12 +241,14 @@ class MarketRefreshOperationTest {
         )
         val changed = saved.copy(
             revision = 5,
-            markets = listOf(
-                MarketSelection(
-                    key = MarketKey(PortfolioCodes.NOBITEX, "ETH-USDT"),
-                    displayName = "Ethereum",
-                    symbol = "ETH",
-                    assetType = PortfolioCodes.CRYPTO,
+            items = listOf(
+                WatchItem.Market(
+                    MarketSelection(
+                        key = MarketKey(PortfolioCodes.NOBITEX, "ETH-USDT"),
+                        displayName = "Ethereum",
+                        symbol = "ETH",
+                        assetType = PortfolioCodes.CRYPTO,
+                    ),
                 ),
             ),
         )

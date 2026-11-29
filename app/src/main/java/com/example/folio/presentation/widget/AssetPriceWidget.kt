@@ -57,6 +57,7 @@ import com.example.folio.data.widget.MarketSelection
 import com.example.folio.data.widget.WidgetConfiguration
 import com.example.folio.data.widget.WidgetKind
 import com.example.folio.data.widget.WidgetQuote
+import com.example.folio.data.widget.WatchItem
 import com.example.folio.presentation.ThemePreferences
 import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioWidgetTokens
@@ -163,16 +164,27 @@ internal fun AssetPriceWidgetLayout(
         else R.string.widget_market_watch_compact_title,
     )
     val now = Instant.now()
-    val quoteAge = configuration?.markets.orEmpty()
-        .mapNotNull { selection ->
-            quotes[selection.key]
-                ?.takeIf { it.key == selection.key }
-                ?.let { presentAssetPriceQuote(it, isUpdating, now).quoteAt }
-        }
-        .maxOrNull()
-        ?.let { formatAssetPriceQuoteAge(context, it, now) }
-    val headerSubtitle = quoteAge?.let {
+    val displayRows = buildMarketWatchDisplayRows(
+        context = context,
+        configuration = configuration,
+        quotes = quotes,
+        isUpdating = isUpdating,
+        now = now,
+    )
+    val sharedQuoteAt = displayRows.mapNotNull { it.quoteAt }.maxOrNull()
+    val sharedQuoteAge = formatAssetPriceQuoteAge(context, sharedQuoteAt, now)
+    val headerSubtitle = sharedQuoteAge?.let {
         context.getString(R.string.widget_market_watch_updated, it)
+    }
+    val rowsWithIndividualAges = displayRows.map { row ->
+        when (row) {
+            is AssetPriceWidgetDisplayRow -> row.copy(
+                quoteAge = row.quoteAge.takeIf { it != null && it != sharedQuoteAge },
+            )
+            is MarketFormulaWidgetDisplayRow -> row.copy(
+                quoteAge = row.quoteAge.takeIf { it != null && it != sharedQuoteAge },
+            )
+        }
     }
     val configureAction = configureWidgetAction(appWidgetId)
 
@@ -194,9 +206,8 @@ internal fun AssetPriceWidgetLayout(
             ) {
                 AssetPriceWidgetBody(
                     context = context,
-                    configuration = configuration,
-                    quotes = quotes,
-                    isUpdating = isUpdating,
+                    hasWatchItems = configuration?.items?.isNotEmpty() == true,
+                    rows = rowsWithIndividualAges,
                     loadFailed = loadFailed,
                     configureAction = configureAction,
                     compact = compact,
@@ -328,17 +339,15 @@ private fun MarketWatchActionButton(
 @Composable
 private fun AssetPriceWidgetBody(
     context: Context,
-    configuration: WidgetConfiguration?,
-    quotes: Map<MarketKey, WidgetQuote>,
-    isUpdating: Boolean,
+    hasWatchItems: Boolean,
+    rows: List<MarketWatchWidgetDisplayRow>,
     loadFailed: Boolean,
     configureAction: Action,
     compact: Boolean,
     totalHeightDp: Float,
     modifier: GlanceModifier,
 ) {
-    val markets = configuration?.markets.orEmpty()
-    if (markets.isEmpty()) {
+    if (!hasWatchItems || rows.isEmpty()) {
         Column(
             modifier = modifier
                 .clickable(configureAction)
@@ -365,35 +374,16 @@ private fun AssetPriceWidgetBody(
         return
     }
 
-    val viewport = calculateAssetPriceViewport(markets.size, totalHeightDp, compact)
-    val rowHeightDp = if (markets.size <= viewport.visibleRows) {
-        calculateAssetPriceRowHeight(markets.size, totalHeightDp, compact)
+    val viewport = calculateAssetPriceViewport(rows.size, totalHeightDp, compact)
+    val rowHeightDp = if (rows.size <= viewport.visibleRows) {
+        calculateAssetPriceRowHeight(rows.size, totalHeightDp, compact)
     } else {
         ASSET_PRICE_ROW_HEIGHT_DP
     }
-    val listHeightDp = if (markets.size <= viewport.visibleRows) {
-        rowHeightDp * markets.size
+    val listHeightDp = if (rows.size <= viewport.visibleRows) {
+        rowHeightDp * rows.size
     } else {
         viewport.heightDp
-    }
-    val now = Instant.now()
-    val displayRows = assetPriceWidgetRows(markets, quotes).map { row ->
-        val presentation = presentAssetPriceQuote(row.quote, isUpdating, now)
-        AssetPriceWidgetDisplayRow(
-            row = row,
-            presentation = presentation,
-            quoteAge = formatAssetPriceQuoteAge(context, presentation.quoteAt, now),
-            changeText = formatAssetPriceChange(context, presentation.changePercent),
-        )
-    }
-    val sharedQuoteAt = displayRows.mapNotNull { it.presentation.quoteAt }.maxOrNull()
-    val sharedQuoteAge = formatAssetPriceQuoteAge(context, sharedQuoteAt, now)
-    val rowsWithIndividualAges = displayRows.map { displayRow ->
-        displayRow.copy(
-            quoteAge = displayRow.quoteAge.takeIf {
-                it != null && it != sharedQuoteAge
-            },
-        )
     }
 
     LazyColumn(
@@ -402,18 +392,136 @@ private fun AssetPriceWidgetBody(
             .height(listHeightDp.dp),
     ) {
         items(
-            items = rowsWithIndividualAges,
-            itemId = { displayRow -> displayRow.row.stableId },
-        ) { displayRow ->
-            AssetPriceQuoteRow(
-                context = context,
-                displayRow = displayRow,
-                loadFailed = loadFailed,
-                compact = compact,
-                rowHeightDp = rowHeightDp,
-            )
+            items = rows,
+            itemId = MarketWatchWidgetDisplayRow::stableId,
+        ) { row ->
+            when (row) {
+                is AssetPriceWidgetDisplayRow -> AssetPriceQuoteRow(
+                    context = context,
+                    displayRow = row,
+                    loadFailed = loadFailed,
+                    compact = compact,
+                    rowHeightDp = rowHeightDp,
+                )
+                is MarketFormulaWidgetDisplayRow -> MarketFormulaQuoteRow(
+                    context = context,
+                    displayRow = row,
+                    compact = compact,
+                    rowHeightDp = rowHeightDp,
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun MarketFormulaQuoteRow(
+    context: Context,
+    displayRow: MarketFormulaWidgetDisplayRow,
+    compact: Boolean,
+    rowHeightDp: Int,
+) {
+    val presentation = displayRow.presentation
+    val value = presentation.value?.let { formulaValue ->
+        formatMarketFormulaValue(formulaValue, context.resources.configuration.locales[0])
+    } ?: context.getString(R.string.widget_asset_price_unavailable)
+    val status = presentation.status?.let { context.getString(formulaStatusString(it)) }.orEmpty()
+    val cachedAge = displayRow.quoteAge?.let {
+        context.getString(R.string.widget_market_watch_cached_age, it)
+    }
+    val stateText = listOf(status.takeIf(String::isNotBlank), cachedAge)
+        .filterNotNull()
+        .joinToString(" · ")
+    val accessibleDescription = listOfNotNull(
+        displayRow.formula.name,
+        status.takeIf(String::isNotBlank),
+        cachedAge,
+        value,
+    ).joinToString(". ")
+    val semanticColors = LocalFolioWidgetSemanticColors.current
+
+    Box(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .height(rowHeightDp.dp)
+            .padding(bottom = FolioSpacing.extraSmall),
+    ) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .background(GlanceTheme.colors.surfaceVariant)
+                    .cornerRadius(FolioWidgetTokens.Shape.marketWatchRow)
+                    .padding(
+                        horizontal = if (compact) FolioSpacing.small else FolioSpacing.medium,
+                        vertical = FolioSpacing.small,
+                    )
+                    .semantics { contentDescription = accessibleDescription },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = GlanceModifier
+                        .size(if (compact) 32.dp else 40.dp)
+                        .background(GlanceTheme.colors.secondaryContainer)
+                        .cornerRadius(FolioWidgetTokens.Shape.actionButton),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "∑",
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSecondaryContainer,
+                            fontSize = if (compact) FolioWidgetTokens.Type.body else FolioWidgetTokens.Type.title,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                }
+                Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    Text(
+                        text = displayRow.formula.name,
+                        maxLines = 1,
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurface,
+                            fontSize = FolioWidgetTokens.Type.body,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    if (stateText.isNotBlank()) {
+                        Spacer(modifier = GlanceModifier.height(FolioWidgetTokens.Spacing.tiny))
+                        Text(
+                            text = stateText,
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = if (presentation.status == null) GlanceTheme.colors.onSurfaceVariant
+                                else semanticColors.warning,
+                                fontSize = FolioWidgetTokens.Type.small,
+                            ),
+                        )
+                    }
+                }
+                Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
+                Text(
+                    text = value,
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = if (presentation.value == null) GlanceTheme.colors.onSurfaceVariant
+                        else GlanceTheme.colors.onSurface,
+                        fontSize = if (compact) FolioWidgetTokens.Type.bodyLarge else FolioWidgetTokens.Type.title,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+private fun formulaStatusString(status: MarketFormulaStatus): Int = when (status) {
+    MarketFormulaStatus.INVALID_FORMULA -> R.string.widget_formula_invalid
+    MarketFormulaStatus.WAITING_FOR_PRICES -> R.string.widget_formula_waiting
+    MarketFormulaStatus.PRICE_UNAVAILABLE -> R.string.widget_formula_price_unavailable
+    MarketFormulaStatus.DIVISION_BY_ZERO -> R.string.widget_formula_division_by_zero
+    MarketFormulaStatus.STALE -> R.string.widget_formula_stale
+    MarketFormulaStatus.REFRESH_FAILED -> R.string.widget_formula_refresh_failed
 }
 
 internal data class AssetPriceWidgetRow(
@@ -439,12 +547,62 @@ internal fun assetPriceWidgetRows(
     )
 }
 
+private sealed interface MarketWatchWidgetDisplayRow {
+    val stableId: Long
+    val quoteAt: Instant?
+    val quoteAge: String?
+}
+
 private data class AssetPriceWidgetDisplayRow(
     val row: AssetPriceWidgetRow,
     val presentation: AssetPriceWidgetPresentation,
-    val quoteAge: String?,
+    override val quoteAge: String?,
     val changeText: String?,
-)
+) : MarketWatchWidgetDisplayRow {
+    override val stableId: Long get() = row.stableId
+    override val quoteAt: Instant? get() = presentation.quoteAt
+}
+
+private data class MarketFormulaWidgetDisplayRow(
+    val formula: WatchItem.Formula,
+    val presentation: MarketFormulaPresentation,
+    override val quoteAge: String?,
+) : MarketWatchWidgetDisplayRow {
+    override val stableId: Long get() = -formula.formulaId - 1L
+    override val quoteAt: Instant? get() = presentation.quoteAt
+}
+
+private fun buildMarketWatchDisplayRows(
+    context: Context,
+    configuration: WidgetConfiguration?,
+    quotes: Map<MarketKey, WidgetQuote>,
+    isUpdating: Boolean,
+    now: Instant,
+): List<MarketWatchWidgetDisplayRow> = configuration?.items.orEmpty().map { item ->
+    when (item) {
+        is WatchItem.Market -> {
+            val row = AssetPriceWidgetRow(
+                selection = item.selection,
+                quote = quotes[item.selection.key]?.takeIf { it.key == item.selection.key },
+            )
+            val presentation = presentAssetPriceQuote(row.quote, isUpdating, now)
+            AssetPriceWidgetDisplayRow(
+                row = row,
+                presentation = presentation,
+                quoteAge = formatAssetPriceQuoteAge(context, presentation.quoteAt, now),
+                changeText = formatAssetPriceChange(context, presentation.changePercent),
+            )
+        }
+        is WatchItem.Formula -> {
+            val presentation = presentMarketFormula(item, quotes, now)
+            MarketFormulaWidgetDisplayRow(
+                formula = item,
+                presentation = presentation,
+                quoteAge = formatAssetPriceQuoteAge(context, presentation.quoteAt, now),
+            )
+        }
+    }
+}
 
 @Composable
 private fun AssetPriceQuoteRow(
@@ -859,31 +1017,34 @@ private suspend fun loadAssetPriceWidgetState(
     appWidgetId: Int,
 ): LoadedAssetPriceWidgetState {
     repeat(2) {
-        val loaded = app.widgetRepository.configuration(appWidgetId)
+        val snapshot = app.widgetRepository.marketWatchSnapshot(appWidgetId)
+        val loaded = snapshot?.configuration
             ?.takeIf { it.kind == WidgetKind.ASSET_PRICE }
-        val quotes = loaded?.markets.orEmpty().mapNotNull { selection ->
-            val quote = try {
-                app.widgetRepository.quote(selection.key)?.takeIf { it.key == selection.key }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                null
-            }
-            quote?.let { selection.key to it }
-        }.toMap()
         val latest = app.widgetRepository.configuration(appWidgetId)
             ?.takeIf { it.kind == WidgetKind.ASSET_PRICE }
         if (loaded == null && latest == null) {
             return LoadedAssetPriceWidgetState(configuration = null, quotes = emptyMap())
         }
         if (isCurrentAssetPriceConfiguration(loaded, latest)) {
-            return LoadedAssetPriceWidgetState(configuration = loaded, quotes = quotes)
+            return LoadedAssetPriceWidgetState(
+                configuration = loaded,
+                quotes = snapshot?.quotes.orEmpty(),
+            )
         }
     }
 
+    val snapshot = app.widgetRepository.marketWatchSnapshot(appWidgetId)
+    val loaded = snapshot?.configuration?.takeIf { it.kind == WidgetKind.ASSET_PRICE }
     val latest = app.widgetRepository.configuration(appWidgetId)
         ?.takeIf { it.kind == WidgetKind.ASSET_PRICE }
-    return LoadedAssetPriceWidgetState(configuration = latest, quotes = emptyMap())
+    return if (isCurrentAssetPriceConfiguration(loaded, latest)) {
+        LoadedAssetPriceWidgetState(
+            configuration = loaded,
+            quotes = snapshot?.quotes.orEmpty(),
+        )
+    } else {
+        LoadedAssetPriceWidgetState(configuration = latest, quotes = emptyMap())
+    }
 }
 
 private fun assetPriceProviderLabel(context: Context, provider: String): String =

@@ -4,15 +4,57 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.example.folio.PortfolioCodes
 import com.example.folio.data.network.MarketQuoteClient
+import com.example.folio.data.network.PriceResult
+import com.example.folio.data.network.widgetQuoteForAttempt
+import com.example.folio.data.widget.FormulaParseError
+import com.example.folio.data.widget.FormulaParseResult
 import com.example.folio.data.widget.MarketKey
 import com.example.folio.data.widget.MarketSelection
+import com.example.folio.data.widget.QuoteStatus
+import com.example.folio.data.widget.parseMarketFormula
 import com.example.folio.data.widget.WidgetConfiguration
 import com.example.folio.data.widget.WidgetKind
+import com.example.folio.data.widget.WidgetQuote
 import com.example.folio.data.widget.WidgetRepository
+import com.example.folio.data.widget.WatchItem
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.job
+
+internal data class WidgetConfigurationItemDraft(
+    val draftId: Long,
+    val item: WatchItem,
+)
+
+internal data class WidgetFormulaEditorDraft(
+    val itemIndex: Int?,
+    val itemDraftId: Long,
+    val formulaId: Long,
+    val name: String,
+    val expression: String,
+    val operands: List<MarketSelection>,
+    val cursor: Int,
+    val assetType: String = PortfolioCodes.CRYPTO,
+    val previewQuotes: Map<MarketKey, WidgetQuote> = emptyMap(),
+    val preview: MarketFormulaPresentation? = null,
+    val parseError: FormulaParseError? = null,
+    val limitReached: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val previewRefreshFailed: Boolean = false,
+    val requestId: Long = 0L,
+) {
+    val canApply: Boolean
+        get() = name.isNotBlank() && name.length <= 40 &&
+            parseMarketFormula(expression, operands) is FormulaParseResult.Parsed
+}
 
 internal data class WidgetConfigurationUiState(
     val appWidgetId: Int? = null,
@@ -21,7 +63,9 @@ internal data class WidgetConfigurationUiState(
     val isLoading: Boolean = true,
     val currency: String = PortfolioCodes.IRT,
     val hideTotal: Boolean = false,
-    val markets: List<MarketSelection> = emptyList(),
+    val items: List<WidgetConfigurationItemDraft> = emptyList(),
+    val nextDraftId: Long = 1L,
+    val formulaDraft: WidgetFormulaEditorDraft? = null,
     val assetType: String = PortfolioCodes.CRYPTO,
     val provider: String = "",
     val query: String = "",
@@ -32,10 +76,16 @@ internal data class WidgetConfigurationUiState(
     val saveError: Boolean = false,
     val loadError: Boolean = false,
 ) {
+    val markets: List<MarketSelection>
+        get() = items.mapNotNull { (it.item as? WatchItem.Market)?.selection }
+
+    val canApplyFormula: Boolean
+        get() = formulaDraft?.canApply == true
+
     val canSave: Boolean
-        get() = initialized && !isLoading && !isSaving && !loadError && (when (kind) {
+        get() = initialized && !isLoading && !isSaving && !loadError && formulaDraft == null && (when (kind) {
             WidgetKind.PORTFOLIO -> true
-            WidgetKind.ASSET_PRICE -> markets.isNotEmpty()
+            WidgetKind.ASSET_PRICE -> items.isNotEmpty()
             null -> false
         })
 }
@@ -43,9 +93,13 @@ internal data class WidgetConfigurationUiState(
 internal class WidgetConfigurationViewModel(
     private val repository: WidgetRepository,
     private val savedStateHandle: SavedStateHandle,
+    private val fetchPreviewQuotes: suspend (Set<MarketKey>) -> Map<MarketKey, Result<PriceResult>> =
+        MarketQuoteClient()::fetchAll,
 ) : ViewModel() {
     private val _state = MutableStateFlow(readSavedState())
     val state: StateFlow<WidgetConfigurationUiState> = _state.asStateFlow()
+    private var previewJob: Job? = null
+    private var previewRequestSequence = 0L
 
     fun initialize(appWidgetId: Int, kind: WidgetKind, existing: WidgetConfiguration?) {
         require(appWidgetId > 0)
@@ -65,6 +119,9 @@ internal class WidgetConfigurationViewModel(
         }
 
         val saved = existing?.takeIf { it.appWidgetId == appWidgetId && it.kind == kind }
+        val draftItems = saved?.items.orEmpty().mapIndexed { index, item ->
+            WidgetConfigurationItemDraft(draftId = index + 1L, item = item)
+        }
         setState(
             WidgetConfigurationUiState(
                 appWidgetId = appWidgetId,
@@ -73,7 +130,8 @@ internal class WidgetConfigurationViewModel(
                 isLoading = false,
                 currency = saved?.currency ?: PortfolioCodes.IRT,
                 hideTotal = saved?.hideTotal ?: false,
-                markets = saved?.markets.orEmpty(),
+                items = draftItems,
+                nextDraftId = draftItems.size + 1L,
                 assetType = saved?.market?.assetType ?: PortfolioCodes.CRYPTO,
                 provider = "",
             ),
@@ -155,11 +213,15 @@ internal class WidgetConfigurationViewModel(
     fun addPendingMarket() {
         val current = _state.value
         val selection = current.market?.takeIf { current.marketValidated } ?: return
-        val canonicalKey = canonicalKey(selection.key)
-        if (current.markets.any { canonicalKey(it.key) == canonicalKey }) return
+        val canonical = canonicalKey(selection.key)
+        if (current.markets.any { canonicalKey(it.key) == canonical }) return
         update {
             it.copy(
-                markets = it.markets + selection.copy(key = canonicalKey),
+                items = it.items + WidgetConfigurationItemDraft(
+                    draftId = it.nextDraftId,
+                    item = WatchItem.Market(selection.copy(key = canonical)),
+                ),
+                nextDraftId = it.nextDraftId + 1L,
                 market = null,
                 marketValidated = false,
                 provider = "",
@@ -171,32 +233,328 @@ internal class WidgetConfigurationViewModel(
     }
 
     fun removeMarket(key: MarketKey) {
-        update {
-            it.copy(
-                markets = it.markets.filterNot { selection ->
-                    canonicalKey(selection.key) == canonicalKey(key)
+        update { current ->
+            current.copy(
+                items = current.items.filterNot { row ->
+                    val market = row.item as? WatchItem.Market
+                    market != null && canonicalKey(market.selection.key) == canonicalKey(key)
                 },
                 saveError = false,
             )
         }
     }
 
+    fun removeItem(draftId: Long) {
+        update { current ->
+            current.copy(
+                items = current.items.filterNot { it.draftId == draftId },
+                saveError = false,
+            )
+        }
+    }
+
     fun moveMarket(fromIndex: Int, toIndex: Int) {
+        val rows = _state.value.items.mapIndexedNotNull { index, row ->
+            if (row.item is WatchItem.Market) index else null
+        }
+        if (fromIndex !in rows.indices || toIndex !in rows.indices) return
+        moveItem(rows[fromIndex], rows[toIndex])
+    }
+
+    fun moveItem(fromIndex: Int, toIndex: Int) {
         update { current ->
             if (current.kind != WidgetKind.ASSET_PRICE ||
-                fromIndex !in current.markets.indices ||
-                toIndex !in current.markets.indices ||
+                fromIndex !in current.items.indices ||
+                toIndex !in current.items.indices ||
                 fromIndex == toIndex
             ) {
                 current
             } else {
-                val reordered = current.markets.toMutableList()
+                val reordered = current.items.toMutableList()
                 val moved = reordered.removeAt(fromIndex)
                 reordered.add(toIndex, moved)
-                current.copy(markets = reordered, saveError = false)
+                current.copy(items = reordered, saveError = false)
             }
         }
     }
+
+    fun openFormulaEditor(itemIndex: Int?) {
+        val current = _state.value
+        if (current.kind != WidgetKind.ASSET_PRICE) return
+        val editing = itemIndex?.let { index ->
+            current.items.getOrNull(index)?.let { row ->
+                (row.item as? WatchItem.Formula)?.let { row to it }
+            }
+        }
+        if (itemIndex != null && editing == null) return
+        val draftId = editing?.first?.draftId ?: current.nextDraftId
+        val formula = editing?.second
+        previewJob?.cancel()
+        update {
+            it.copy(
+                formulaDraft = WidgetFormulaEditorDraft(
+                    itemIndex = editing?.let { itemIndex },
+                    itemDraftId = draftId,
+                    formulaId = formula?.formulaId ?: 0L,
+                    name = formula?.name.orEmpty(),
+                    expression = formula?.expression.orEmpty(),
+                    operands = formula?.operands.orEmpty(),
+                    cursor = formula?.expression?.length ?: 0,
+                ),
+                saveError = false,
+            )
+        }
+    }
+
+    fun updateFormulaName(name: String) {
+        updateFormulaDraft { draft -> draft.copy(name = name, limitReached = false) }
+    }
+
+    fun updateFormulaAssetType(assetType: String) {
+        updateFormulaDraft { it.copy(assetType = assetType) }
+    }
+
+    fun updateFormulaExpression(expression: String, cursor: Int = expression.length) {
+        previewJob?.cancel()
+        previewJob = null
+        updateFormulaDraft { draft ->
+            draft.copy(
+                expression = expression,
+                cursor = cursor.coerceIn(0, expression.length),
+                preview = presentMarketFormula(
+                    item = draft.toFormula(expression = expression),
+                    quotes = draft.previewQuotes,
+                    now = Instant.now(),
+                ),
+                parseError = (parseMarketFormula(expression, draft.operands) as? FormulaParseResult.Invalid)?.error,
+                limitReached = false,
+                isRefreshing = false,
+                previewRefreshFailed = false,
+            )
+        }
+    }
+
+    fun insertFormulaText(token: String) {
+        val draft = _state.value.formulaDraft ?: return
+        val cursor = draft.cursor.coerceIn(0, draft.expression.length)
+        val insertion = " $token "
+        val updated = draft.expression.substring(0, cursor) + insertion + draft.expression.substring(cursor)
+        updateFormulaExpression(updated, cursor + insertion.length)
+    }
+
+    fun insertFormulaMarket(selection: MarketSelection) {
+        val draft = _state.value.formulaDraft ?: return
+        val canonical = selection.copy(key = canonicalKey(selection.key))
+        val slot = draft.operands.indexOfFirst { it.key == canonical.key }.takeIf { it >= 0 }
+            ?: if (draft.operands.size < 16) draft.operands.size else {
+                updateFormulaDraft { it.copy(limitReached = true) }
+                return
+            }
+        val operands = if (slot < draft.operands.size) draft.operands
+        else draft.operands + canonical
+        val cursor = draft.cursor.coerceIn(0, draft.expression.length)
+        val insertion = " @${slot + 1} "
+        val expression = draft.expression.substring(0, cursor) + insertion + draft.expression.substring(cursor)
+        updateFormulaDraft { it.copy(operands = operands) }
+        updateFormulaExpression(expression, cursor + insertion.length)
+    }
+
+    fun removeFormulaOperand(slot: Int) {
+        val draft = _state.value.formulaDraft ?: return
+        if (slot !in draft.operands.indices) return
+        val removedSlot = slot + 1
+        val removed = draft.operands[slot]
+        val operands = draft.operands.filterNot { it.key == removed.key }
+        val expression = Regex("@([0-9]+)").replace(draft.expression) { match ->
+            val reference = match.groupValues[1].toIntOrNull() ?: return@replace match.value
+            when {
+                reference == removedSlot -> ""
+                reference > removedSlot -> "@${reference - 1}"
+                else -> match.value
+            }
+        }
+        updateFormulaDraft { it.copy(operands = operands) }
+        updateFormulaExpression(expression, expression.length)
+    }
+
+    fun applyFormulaDraft() {
+        val current = _state.value
+        val draft = current.formulaDraft ?: return
+        if (!draft.canApply) return
+        val formula = WatchItem.Formula(
+            formulaId = draft.formulaId,
+            name = draft.name.trim(),
+            expression = draft.expression,
+            operands = draft.operands,
+        )
+        val updatedItems = current.items.toMutableList()
+        if (draft.itemIndex == null) {
+            updatedItems += WidgetConfigurationItemDraft(draft.itemDraftId, formula)
+        } else {
+            val index = draft.itemIndex
+            if (index !in updatedItems.indices || updatedItems[index].draftId != draft.itemDraftId) return
+            updatedItems[index] = updatedItems[index].copy(item = formula)
+        }
+        previewJob?.cancel()
+        previewJob = null
+        update {
+            it.copy(
+                items = updatedItems,
+                nextDraftId = maxOf(it.nextDraftId, draft.itemDraftId + 1L),
+                formulaDraft = null,
+                saveError = false,
+            )
+        }
+    }
+
+    fun cancelFormulaEdit() {
+        previewJob?.cancel()
+        previewJob = null
+        update { it.copy(formulaDraft = null) }
+    }
+
+    suspend fun refreshFormulaPreviewFromCache() {
+        val draft = _state.value.formulaDraft ?: return
+        previewJob?.cancel()
+        val requestJob = currentCoroutineContext().job
+        previewJob = requestJob
+        val requestId = nextPreviewRequestId(draft)
+        try {
+            val cached = loadCachedQuotes(draft.operands.map { it.key }.toSet())
+            publishPreviewIfCurrent(draft, requestId, cached, isRefreshing = false)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            publishPreviewIfCurrent(draft, requestId, emptyMap(), isRefreshing = false)
+        } finally {
+            if (previewJob === requestJob) previewJob = null
+        }
+    }
+
+    suspend fun refreshFormulaPreview() {
+        val draft = _state.value.formulaDraft ?: return
+        previewJob?.cancel()
+        val requestJob = currentCoroutineContext().job
+        previewJob = requestJob
+        val requestId = nextPreviewRequestId(draft)
+        val keys = draft.operands.map { canonicalKey(it.key) }.toSet()
+        updateFormulaDraft { it.copy(isRefreshing = true, requestId = requestId, parseError = null) }
+        var oldQuotes = draft.previewQuotes
+        try {
+            oldQuotes = loadCachedQuotes(keys) + oldQuotes
+            val attemptedAt = Instant.now()
+            val results = fetchPreviewQuotes(keys)
+            val completedAt = Instant.now()
+            val merged = keys.associate { canonical ->
+                val savedKey = draft.operands.first { canonicalKey(it.key) == canonical }.key
+                val result = results[canonical] ?: Result.failure(IllegalStateException("No preview result"))
+                val incoming = widgetQuoteForAttempt(canonical, result, attemptedAt, completedAt)
+                savedKey to mergePreviewQuote(savedKey, oldQuotes[canonical] ?: oldQuotes[savedKey], incoming)
+            }
+            publishPreviewIfCurrent(
+                draft,
+                requestId,
+                merged,
+                isRefreshing = false,
+                previewRefreshFailed = false,
+            )
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            publishPreviewIfCurrent(
+                draft,
+                requestId,
+                oldQuotes,
+                isRefreshing = false,
+                previewRefreshFailed = true,
+            )
+        } finally {
+            if (previewJob === requestJob) previewJob = null
+        }
+    }
+
+    private fun updateFormulaDraft(transform: (WidgetFormulaEditorDraft) -> WidgetFormulaEditorDraft) {
+        update { current ->
+            val draft = current.formulaDraft ?: return@update current
+            val transformed = transform(draft)
+            current.copy(
+                formulaDraft = transformed.copy(
+                    parseError = (parseMarketFormula(
+                        transformed.expression,
+                        transformed.operands,
+                    ) as? FormulaParseResult.Invalid)?.error,
+                    preview = presentMarketFormula(
+                        item = transformed.toFormula(),
+                        quotes = transformed.previewQuotes,
+                        now = Instant.now(),
+                    ),
+                ),
+                saveError = false,
+            )
+        }
+    }
+
+    private fun nextPreviewRequestId(draft: WidgetFormulaEditorDraft): Long {
+        previewRequestSequence = maxOf(previewRequestSequence, draft.requestId) + 1L
+        val requestId = previewRequestSequence
+        updateFormulaDraft { it.copy(requestId = requestId) }
+        return requestId
+    }
+
+    private suspend fun loadCachedQuotes(keys: Set<MarketKey>): Map<MarketKey, WidgetQuote> =
+        keys.mapNotNull { key ->
+            val quote = repository.quote(key)?.takeIf { it.key == key }
+            quote?.let { key to it }
+        }.toMap()
+
+    private fun publishPreviewIfCurrent(
+        original: WidgetFormulaEditorDraft,
+        requestId: Long,
+        quotes: Map<MarketKey, WidgetQuote>,
+        isRefreshing: Boolean,
+        previewRefreshFailed: Boolean = false,
+    ) {
+        val active = _state.value.formulaDraft ?: return
+        if (active.itemDraftId != original.itemDraftId ||
+            active.expression != original.expression ||
+            active.requestId != requestId
+        ) return
+        updateFormulaDraft {
+            val merged = it.previewQuotes + quotes
+            it.copy(
+                previewQuotes = merged,
+                isRefreshing = isRefreshing,
+                previewRefreshFailed = previewRefreshFailed,
+                preview = presentMarketFormula(it.toFormula(), merged, Instant.now()),
+            )
+        }
+    }
+
+    private fun mergePreviewQuote(
+        key: MarketKey,
+        cached: WidgetQuote?,
+        incoming: WidgetQuote,
+    ): WidgetQuote {
+        val exactIncoming = incoming.copy(key = key)
+        if (exactIncoming.status != QuoteStatus.FAILED || cached?.lastSuccessAt == null || cached.price == null) {
+            return exactIncoming
+        }
+        return cached.copy(
+            key = key,
+            lastAttemptAt = exactIncoming.lastAttemptAt,
+            status = QuoteStatus.FAILED,
+            lastError = exactIncoming.lastError,
+        )
+    }
+
+    private fun WidgetFormulaEditorDraft.toFormula(
+        expression: String = this.expression,
+    ) = WatchItem.Formula(
+        formulaId = formulaId,
+        name = name.ifBlank { "Formula" },
+        expression = expression,
+        operands = operands,
+    )
 
     private fun canonicalKey(key: MarketKey): MarketKey =
         runCatching {
@@ -250,6 +608,20 @@ internal class WidgetConfigurationViewModel(
         savedStateHandle[KEY_SELECTED_NAMES] = ArrayList(value.markets.map { it.displayName })
         savedStateHandle[KEY_SELECTED_ASSET_SYMBOLS] = ArrayList(value.markets.map { it.symbol })
         savedStateHandle[KEY_SELECTED_TYPES] = ArrayList(value.markets.map { it.assetType })
+        savedStateHandle[KEY_ITEMS] = ArrayList(value.items.map(::encodeItemDraft))
+        savedStateHandle[KEY_NEXT_DRAFT_ID] = value.nextDraftId
+        val editor = value.formulaDraft
+        savedStateHandle[KEY_FORMULA_EDITOR_OPEN] = editor != null
+        savedStateHandle[KEY_FORMULA_EDITOR_INDEX] = editor?.itemIndex ?: -1
+        savedStateHandle[KEY_FORMULA_EDITOR_DRAFT_ID] = editor?.itemDraftId
+        savedStateHandle[KEY_FORMULA_EDITOR_ID] = editor?.formulaId
+        savedStateHandle[KEY_FORMULA_EDITOR_NAME] = editor?.name
+        savedStateHandle[KEY_FORMULA_EDITOR_EXPRESSION] = editor?.expression
+        savedStateHandle[KEY_FORMULA_EDITOR_OPERANDS] = editor?.let { encodeSelections(it.operands) }
+        savedStateHandle[KEY_FORMULA_EDITOR_CURSOR] = editor?.cursor
+        savedStateHandle[KEY_FORMULA_EDITOR_ASSET_TYPE] = editor?.assetType
+        savedStateHandle[KEY_FORMULA_EDITOR_LIMIT] = editor?.limitReached ?: false
+        savedStateHandle[KEY_FORMULA_EDITOR_REQUEST_ID] = editor?.requestId
     }
 
     private fun readSavedState(): WidgetConfigurationUiState {
@@ -276,7 +648,7 @@ internal class WidgetConfigurationViewModel(
         val names = savedStateHandle.get<ArrayList<String>>(KEY_SELECTED_NAMES).orEmpty()
         val assetSymbols = savedStateHandle.get<ArrayList<String>>(KEY_SELECTED_ASSET_SYMBOLS).orEmpty()
         val types = savedStateHandle.get<ArrayList<String>>(KEY_SELECTED_TYPES).orEmpty()
-        val markets = providers.indices.mapNotNull { index ->
+        val legacyMarkets = providers.indices.mapNotNull { index ->
             if (index >= symbols.size || index >= names.size || index >= assetSymbols.size || index >= types.size) {
                 null
             } else {
@@ -288,6 +660,38 @@ internal class WidgetConfigurationViewModel(
                 )
             }
         }
+        val rows = savedStateHandle.get<ArrayList<String>>(KEY_ITEMS)
+            ?.mapNotNull(::decodeItemDraft)
+            ?: legacyMarkets.ifEmpty { listOfNotNull(market) }
+                .mapIndexed { index, selection ->
+                    WidgetConfigurationItemDraft(index + 1L, WatchItem.Market(selection))
+                }
+        val nextDraftId = savedStateHandle.get<Long>(KEY_NEXT_DRAFT_ID)
+            ?: ((rows.maxOfOrNull(WidgetConfigurationItemDraft::draftId) ?: 0L) + 1L)
+        val expression = savedStateHandle.get<String>(KEY_FORMULA_EDITOR_EXPRESSION).orEmpty()
+        val operands = savedStateHandle.get<String>(KEY_FORMULA_EDITOR_OPERANDS)
+            ?.let(::decodeSelections)
+            .orEmpty()
+        val editor = if (savedStateHandle.get<Boolean>(KEY_FORMULA_EDITOR_OPEN) == true) {
+            WidgetFormulaEditorDraft(
+                itemIndex = savedStateHandle.get<Int>(KEY_FORMULA_EDITOR_INDEX)?.takeIf { it >= 0 },
+                itemDraftId = savedStateHandle.get<Long>(KEY_FORMULA_EDITOR_DRAFT_ID) ?: nextDraftId,
+                formulaId = savedStateHandle.get<Long>(KEY_FORMULA_EDITOR_ID) ?: 0L,
+                name = savedStateHandle.get<String>(KEY_FORMULA_EDITOR_NAME).orEmpty(),
+                expression = expression,
+                operands = operands,
+                cursor = (savedStateHandle.get<Int>(KEY_FORMULA_EDITOR_CURSOR) ?: expression.length)
+                    .coerceIn(0, expression.length),
+                assetType = savedStateHandle.get<String>(KEY_FORMULA_EDITOR_ASSET_TYPE) ?: PortfolioCodes.CRYPTO,
+                parseError = (parseMarketFormula(expression, operands) as? FormulaParseResult.Invalid)?.error,
+                limitReached = savedStateHandle.get<Boolean>(KEY_FORMULA_EDITOR_LIMIT) ?: false,
+                requestId = savedStateHandle.get<Long>(KEY_FORMULA_EDITOR_REQUEST_ID) ?: 0L,
+            ).let { draft ->
+                draft.copy(preview = presentMarketFormula(draft.toFormula(), emptyMap(), Instant.now()))
+            }
+        } else {
+            null
+        }
 
         return WidgetConfigurationUiState(
             appWidgetId = savedStateHandle.get<Int>(KEY_WIDGET_ID),
@@ -296,7 +700,9 @@ internal class WidgetConfigurationViewModel(
             isLoading = savedStateHandle.get<Boolean>(KEY_INITIALIZED) != true,
             currency = savedStateHandle.get<String>(KEY_CURRENCY) ?: PortfolioCodes.IRT,
             hideTotal = savedStateHandle.get<Boolean>(KEY_HIDE_TOTAL) ?: false,
-            markets = markets.ifEmpty { listOfNotNull(market) },
+            items = rows,
+            nextDraftId = nextDraftId,
+            formulaDraft = editor,
             assetType = savedStateHandle.get<String>(KEY_ASSET_TYPE) ?: market?.assetType ?: PortfolioCodes.CRYPTO,
             provider = savedStateHandle.get<String>(KEY_PROVIDER).orEmpty(),
             query = savedStateHandle.get<String>(KEY_QUERY).orEmpty(),
@@ -307,13 +713,100 @@ internal class WidgetConfigurationViewModel(
         )
     }
 
+    private fun encodeItemDraft(row: WidgetConfigurationItemDraft): String = when (val item = row.item) {
+        is WatchItem.Market -> encodeFields(
+            listOf(
+                "market",
+                row.draftId.toString(),
+                item.selection.key.provider,
+                item.selection.key.providerSymbol,
+                item.selection.displayName,
+                item.selection.symbol,
+                item.selection.assetType,
+                item.selection.selectionId.toString(),
+            ),
+        )
+        is WatchItem.Formula -> encodeFields(
+            listOf(
+                "formula",
+                row.draftId.toString(),
+                item.formulaId.toString(),
+                item.name,
+                item.expression,
+                encodeSelections(item.operands),
+            ),
+        )
+    }
+
+    private fun decodeItemDraft(encoded: String): WidgetConfigurationItemDraft? = runCatching {
+        val fields = decodeFields(encoded)
+        when (fields[0]) {
+            "market" -> WidgetConfigurationItemDraft(
+                draftId = fields[1].toLong(),
+                item = WatchItem.Market(
+                    MarketSelection(
+                        key = MarketKey(fields[2], fields[3]),
+                        displayName = fields[4],
+                        symbol = fields[5],
+                        assetType = fields[6],
+                        selectionId = fields[7].toLong(),
+                    ),
+                ),
+            )
+            "formula" -> WidgetConfigurationItemDraft(
+                draftId = fields[1].toLong(),
+                item = WatchItem.Formula(
+                    formulaId = fields[2].toLong(),
+                    name = fields[3],
+                    expression = fields[4],
+                    operands = decodeSelections(fields[5]),
+                ),
+            )
+            else -> null
+        }
+    }.getOrNull()
+
+    private fun encodeSelections(selections: List<MarketSelection>): String =
+        selections.joinToString(";") { selection ->
+            encodeFields(
+                listOf(
+                    selection.key.provider,
+                    selection.key.providerSymbol,
+                    selection.displayName,
+                    selection.symbol,
+                    selection.assetType,
+                    selection.selectionId.toString(),
+                ),
+            )
+        }
+
+    private fun decodeSelections(encoded: String): List<MarketSelection> =
+        encoded.split(';').filter(String::isNotEmpty).mapNotNull { selection ->
+            runCatching {
+                val fields = decodeFields(selection)
+                MarketSelection(
+                    key = MarketKey(fields[0], fields[1]),
+                    displayName = fields[2],
+                    symbol = fields[3],
+                    assetType = fields[4],
+                    selectionId = fields[5].toLong(),
+                )
+            }.getOrNull()
+        }
+
+    private fun encodeFields(fields: List<String>): String =
+        fields.joinToString("|") { URLEncoder.encode(it, StandardCharsets.UTF_8.name()) }
+
+    private fun decodeFields(encoded: String): List<String> =
+        encoded.split('|').map { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }
+
     private fun WidgetConfigurationUiState.toConfiguration(): WidgetConfiguration =
         WidgetConfiguration(
             appWidgetId = requireNotNull(appWidgetId),
             kind = requireNotNull(kind),
             currency = currency,
             hideTotal = hideTotal,
-            markets = if (kind == WidgetKind.ASSET_PRICE) markets else emptyList(),
+            items = if (kind == WidgetKind.ASSET_PRICE) items.map(WidgetConfigurationItemDraft::item) else emptyList(),
             revision = 0,
         )
 
@@ -338,6 +831,19 @@ internal class WidgetConfigurationViewModel(
         const val KEY_SELECTED_NAMES = "widget_configuration.selected.names"
         const val KEY_SELECTED_ASSET_SYMBOLS = "widget_configuration.selected.asset_symbols"
         const val KEY_SELECTED_TYPES = "widget_configuration.selected.asset_types"
+        const val KEY_ITEMS = "widget_configuration.items"
+        const val KEY_NEXT_DRAFT_ID = "widget_configuration.next_draft_id"
+        const val KEY_FORMULA_EDITOR_OPEN = "widget_configuration.formula_editor.open"
+        const val KEY_FORMULA_EDITOR_INDEX = "widget_configuration.formula_editor.index"
+        const val KEY_FORMULA_EDITOR_DRAFT_ID = "widget_configuration.formula_editor.draft_id"
+        const val KEY_FORMULA_EDITOR_ID = "widget_configuration.formula_editor.id"
+        const val KEY_FORMULA_EDITOR_NAME = "widget_configuration.formula_editor.name"
+        const val KEY_FORMULA_EDITOR_EXPRESSION = "widget_configuration.formula_editor.expression"
+        const val KEY_FORMULA_EDITOR_OPERANDS = "widget_configuration.formula_editor.operands"
+        const val KEY_FORMULA_EDITOR_CURSOR = "widget_configuration.formula_editor.cursor"
+        const val KEY_FORMULA_EDITOR_ASSET_TYPE = "widget_configuration.formula_editor.asset_type"
+        const val KEY_FORMULA_EDITOR_LIMIT = "widget_configuration.formula_editor.limit"
+        const val KEY_FORMULA_EDITOR_REQUEST_ID = "widget_configuration.formula_editor.request_id"
         const val KEY_LOAD_ERROR = "widget_configuration.load_error"
     }
 }

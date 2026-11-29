@@ -53,13 +53,64 @@ data class WidgetMarketSelectionEntity(
     @ColumnInfo(name = "asset_type") val assetType: String,
 )
 
-data class WidgetConfigurationWithSelections(
-    @Embedded val configuration: WidgetConfigurationEntity,
+@Entity(
+    tableName = "widget_formula_item",
+    foreignKeys = [
+        ForeignKey(
+            entity = WidgetConfigurationEntity::class,
+            parentColumns = ["app_widget_id"],
+            childColumns = ["app_widget_id"],
+            onDelete = ForeignKey.CASCADE,
+            onUpdate = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["app_widget_id", "position"])],
+)
+data class WidgetFormulaItemEntity(
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "formula_id") val formulaId: Long = 0,
+    @ColumnInfo(name = "app_widget_id") val appWidgetId: Int,
+    val position: Int,
+    val name: String,
+    val expression: String,
+)
+
+@Entity(
+    tableName = "widget_formula_operand",
+    primaryKeys = ["formula_id", "slot"],
+    foreignKeys = [
+        ForeignKey(
+            entity = WidgetFormulaItemEntity::class,
+            parentColumns = ["formula_id"],
+            childColumns = ["formula_id"],
+            onDelete = ForeignKey.CASCADE,
+            onUpdate = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["provider", "provider_symbol"])],
+)
+data class WidgetFormulaOperandEntity(
+    @ColumnInfo(name = "formula_id") val formulaId: Long,
+    val slot: Int,
+    val provider: String,
+    @ColumnInfo(name = "provider_symbol") val providerSymbol: String,
+    @ColumnInfo(name = "display_name") val displayName: String,
+    val symbol: String,
+    @ColumnInfo(name = "asset_type") val assetType: String,
+)
+
+data class WidgetFormulaWithOperands(
+    @Embedded val formula: WidgetFormulaItemEntity,
     @Relation(
-        parentColumn = "app_widget_id",
-        entityColumn = "app_widget_id",
+        parentColumn = "formula_id",
+        entityColumn = "formula_id",
     )
+    val operands: List<WidgetFormulaOperandEntity>,
+)
+
+data class WidgetConfigurationWithItems(
+    val configuration: WidgetConfigurationEntity,
     val selections: List<WidgetMarketSelectionEntity>,
+    val formulas: List<WidgetFormulaWithOperands>,
 )
 
 @Entity(
@@ -82,16 +133,41 @@ data class WidgetQuoteEntity(
 
 @Dao
 interface WidgetDao {
-    @Transaction
     @Query("SELECT * FROM widget_configuration WHERE app_widget_id = :appWidgetId")
-    suspend fun configuration(appWidgetId: Int): WidgetConfigurationWithSelections?
+    suspend fun configurationEntity(appWidgetId: Int): WidgetConfigurationEntity?
 
-    @Transaction
     @Query("SELECT * FROM widget_configuration ORDER BY app_widget_id")
-    suspend fun configurations(): List<WidgetConfigurationWithSelections>
+    suspend fun configurationEntities(): List<WidgetConfigurationEntity>
 
     @Query("SELECT * FROM widget_market_selection WHERE app_widget_id = :appWidgetId ORDER BY position")
     suspend fun selections(appWidgetId: Int): List<WidgetMarketSelectionEntity>
+
+    @Transaction
+    @Query("SELECT * FROM widget_formula_item WHERE app_widget_id = :appWidgetId ORDER BY position")
+    suspend fun formulaItems(appWidgetId: Int): List<WidgetFormulaWithOperands>
+
+    @Transaction
+    suspend fun configuration(appWidgetId: Int): WidgetConfigurationWithItems? {
+        val entity = configurationEntity(appWidgetId) ?: return null
+        return WidgetConfigurationWithItems(
+            configuration = entity,
+            selections = selections(appWidgetId),
+            formulas = formulaItems(appWidgetId),
+        )
+    }
+
+    @Transaction
+    suspend fun configurations(): List<WidgetConfigurationWithItems> =
+        configurationEntities().map { entity ->
+            WidgetConfigurationWithItems(
+                configuration = entity,
+                selections = selections(entity.appWidgetId),
+                formulas = formulaItems(entity.appWidgetId),
+            )
+        }
+
+    @Query("SELECT app_widget_id FROM widget_formula_item WHERE formula_id = :formulaId")
+    suspend fun formulaOwner(formulaId: Long): Int?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertConfiguration(configuration: WidgetConfigurationEntity)
@@ -104,6 +180,21 @@ interface WidgetDao {
 
     @Query("DELETE FROM widget_market_selection WHERE app_widget_id = :appWidgetId")
     suspend fun deleteSelections(appWidgetId: Int)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertFormulaItem(formula: WidgetFormulaItemEntity): Long
+
+    @Update
+    suspend fun updateFormulaItem(formula: WidgetFormulaItemEntity)
+
+    @Query("DELETE FROM widget_formula_item WHERE formula_id = :formulaId")
+    suspend fun deleteFormulaItem(formulaId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertFormulaOperands(operands: List<WidgetFormulaOperandEntity>)
+
+    @Query("DELETE FROM widget_formula_operand WHERE formula_id = :formulaId")
+    suspend fun deleteFormulaOperands(formulaId: Long)
 
     @Query("DELETE FROM widget_configuration WHERE app_widget_id IN (:appWidgetIds)")
     suspend fun deleteConfigurations(appWidgetIds: Set<Int>)
@@ -130,28 +221,57 @@ interface WidgetDao {
             WHERE widget_market_selection.provider = widget_quote.provider
               AND widget_market_selection.provider_symbol = widget_quote.provider_symbol
         )
+        AND NOT EXISTS (
+            SELECT 1 FROM widget_formula_operand
+            WHERE widget_formula_operand.provider = widget_quote.provider
+              AND widget_formula_operand.provider_symbol = widget_quote.provider_symbol
+        )
         """,
     )
     suspend fun deleteUnreferencedQuotes()
 
     @Transaction
-    suspend fun saveConfiguration(candidate: WidgetConfiguration): WidgetConfigurationWithSelections {
-        val current = configuration(candidate.appWidgetId)?.configuration
-        val saved = WidgetConfigurationEntity(
+    suspend fun saveConfiguration(candidate: WidgetConfiguration): WidgetConfigurationWithItems {
+        candidate.validate()
+        val current = configuration(candidate.appWidgetId)
+        val currentConfiguration = current?.configuration
+        val existingFormulaRows = current?.formulas.orEmpty().associateBy { it.formula.formulaId }
+        val candidateFormulas = candidate.items.filterIsInstance<WatchItem.Formula>()
+        val requestedFormulaIds = candidateFormulas.mapNotNull { it.formulaId.takeIf { id -> id > 0L } }
+        require(requestedFormulaIds.size == requestedFormulaIds.toSet().size) {
+            "A formula id can only appear once in the item list."
+        }
+        for (formulaId in requestedFormulaIds) {
+            require(formulaId in existingFormulaRows) {
+                val ownerId = formulaOwner(formulaId)
+                if (ownerId == null) {
+                    "Formula id $formulaId does not belong to this widget."
+                } else {
+                    "Formula id $formulaId belongs to widget $ownerId."
+                }
+            }
+        }
+
+        val savedConfiguration = WidgetConfigurationEntity(
             appWidgetId = candidate.appWidgetId,
             kind = candidate.kind.name,
             currency = candidate.currency,
             hideTotal = candidate.hideTotal,
-            revision = Math.addExact(current?.revision ?: 0L, 1L),
+            revision = Math.addExact(currentConfiguration?.revision ?: 0L, 1L),
         )
-        if (current == null) insertConfiguration(saved) else updateConfiguration(saved)
+        if (currentConfiguration == null) {
+            insertConfiguration(savedConfiguration)
+        } else {
+            updateConfiguration(savedConfiguration)
+        }
 
-        val oldByKey = selections(candidate.appWidgetId).associateBy {
+        val oldSelections = current?.selections.orEmpty().associateBy {
             MarketKey(it.provider, it.providerSymbol)
         }
-        val newSelections = candidate.markets.mapIndexed { position, market ->
+        val newSelections = candidate.items.mapIndexedNotNull { position, item ->
+            val market = (item as? WatchItem.Market)?.selection ?: return@mapIndexedNotNull null
             WidgetMarketSelectionEntity(
-                selectionId = oldByKey[market.key]?.selectionId ?: 0L,
+                selectionId = oldSelections[market.key]?.selectionId ?: 0L,
                 appWidgetId = candidate.appWidgetId,
                 position = position,
                 provider = market.key.provider,
@@ -163,12 +283,57 @@ interface WidgetDao {
         }
         deleteSelections(candidate.appWidgetId)
         if (newSelections.isNotEmpty()) insertSelections(newSelections)
+
+        val desiredFormulaIds = requestedFormulaIds.toSet()
+        for (formulaId in existingFormulaRows.keys.filterNot { it in desiredFormulaIds }) {
+            deleteFormulaItem(formulaId)
+        }
+        candidate.items.forEachIndexed { position, item ->
+            if (item !is WatchItem.Formula) return@forEachIndexed
+            val formulaEntity = WidgetFormulaItemEntity(
+                formulaId = item.formulaId,
+                appWidgetId = candidate.appWidgetId,
+                position = position,
+                name = item.name,
+                expression = item.expression,
+            )
+            val formulaId = if (item.formulaId == 0L) {
+                insertFormulaItem(formulaEntity)
+            } else {
+                updateFormulaItem(formulaEntity)
+                item.formulaId
+            }
+            deleteFormulaOperands(formulaId)
+            insertFormulaOperands(
+                item.operands.mapIndexed { index, selection ->
+                    WidgetFormulaOperandEntity(
+                        formulaId = formulaId,
+                        slot = index + 1,
+                        provider = selection.key.provider,
+                        providerSymbol = selection.key.providerSymbol,
+                        displayName = selection.displayName,
+                        symbol = selection.symbol,
+                        assetType = selection.assetType,
+                    )
+                },
+            )
+        }
+
         deleteUnreferencedQuotes()
         return requireNotNull(configuration(candidate.appWidgetId))
     }
 
     @Transaction
-    suspend fun setTotalHidden(appWidgetId: Int, hidden: Boolean): WidgetConfigurationWithSelections {
+    suspend fun marketWatchSnapshot(appWidgetId: Int): MarketWatchSnapshot? {
+        val savedConfiguration = configuration(appWidgetId)?.toModel() ?: return null
+        val cachedQuotes = savedConfiguration.quoteKeys.mapNotNull { key ->
+            quote(key.provider, key.providerSymbol)?.toModel()?.let { key to it }
+        }.toMap()
+        return MarketWatchSnapshot(savedConfiguration, cachedQuotes)
+    }
+
+    @Transaction
+    suspend fun setTotalHidden(appWidgetId: Int, hidden: Boolean): WidgetConfigurationWithItems {
         val current = configuration(appWidgetId)
             ?: throw IllegalStateException("No widget configuration exists for id $appWidgetId.")
         check(current.configuration.kind == WidgetKind.PORTFOLIO.name) {
@@ -207,13 +372,17 @@ interface WidgetDao {
         incoming: WidgetQuoteEntity,
     ): Boolean {
         val current = configuration(appWidgetId) ?: return false
-        val stillSelected = current.selections.any {
+        val stillReferenced = current.selections.any {
             it.provider == savedKey.provider && it.providerSymbol == savedKey.providerSymbol
+        } || current.formulas.any { formula ->
+            formula.operands.any {
+                it.provider == savedKey.provider && it.providerSymbol == savedKey.providerSymbol
+            }
         }
         if (
             current.configuration.kind != WidgetKind.ASSET_PRICE.name ||
             current.configuration.revision != expectedRevision ||
-            !stillSelected
+            !stillReferenced
         ) {
             return false
         }
@@ -264,15 +433,33 @@ interface WidgetDao {
     }
 }
 
-internal fun WidgetConfigurationWithSelections.toModel(): WidgetConfiguration =
-    WidgetConfiguration(
+internal fun WidgetConfigurationWithItems.toModel(): WidgetConfiguration {
+    val orderedItems = buildList<Pair<Int, WatchItem>> {
+        selections.forEach { selection ->
+            add(selection.position to WatchItem.Market(selection.toModel()))
+        }
+        formulas.forEach { formula ->
+            add(
+                formula.formula.position to WatchItem.Formula(
+                    formulaId = formula.formula.formulaId,
+                    name = formula.formula.name,
+                    expression = formula.formula.expression,
+                    operands = formula.operands.sortedBy(WidgetFormulaOperandEntity::slot)
+                        .map(WidgetFormulaOperandEntity::toModel),
+                ),
+            )
+        }
+    }.sortedBy { it.first }.map { it.second }
+
+    return WidgetConfiguration(
         appWidgetId = configuration.appWidgetId,
         kind = WidgetKind.valueOf(configuration.kind),
         currency = configuration.currency,
         hideTotal = configuration.hideTotal,
-        markets = selections.sortedBy { it.position }.map(WidgetMarketSelectionEntity::toModel),
+        items = orderedItems,
         revision = configuration.revision,
     )
+}
 
 internal fun WidgetMarketSelectionEntity.toModel(): MarketSelection =
     MarketSelection(
@@ -281,6 +468,14 @@ internal fun WidgetMarketSelectionEntity.toModel(): MarketSelection =
         symbol = symbol,
         assetType = assetType,
         selectionId = selectionId,
+    )
+
+internal fun WidgetFormulaOperandEntity.toModel(): MarketSelection =
+    MarketSelection(
+        key = MarketKey(provider, providerSymbol),
+        displayName = displayName,
+        symbol = symbol,
+        assetType = assetType,
     )
 
 internal fun WidgetQuoteEntity.toModel(): WidgetQuote =

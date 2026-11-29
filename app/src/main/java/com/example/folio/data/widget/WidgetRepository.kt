@@ -7,7 +7,10 @@ class WidgetRepository(
         dao.configuration(appWidgetId)?.toModel()
 
     suspend fun configurations(): List<WidgetConfiguration> =
-        dao.configurations().map(WidgetConfigurationWithSelections::toModel)
+        dao.configurations().map(WidgetConfigurationWithItems::toModel)
+
+    suspend fun marketWatchSnapshot(appWidgetId: Int): MarketWatchSnapshot? =
+        dao.marketWatchSnapshot(appWidgetId)
 
     suspend fun save(configuration: WidgetConfiguration): WidgetConfiguration {
         configuration.validate()

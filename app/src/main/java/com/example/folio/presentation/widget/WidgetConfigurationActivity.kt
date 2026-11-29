@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.SavedStateHandle
@@ -69,6 +70,18 @@ class WidgetConfigurationActivity : AppCompatActivity() {
             this,
             WidgetConfigurationViewModelFactory(app.widgetRepository),
         )[WidgetConfigurationViewModel::class.java]
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (configurationViewModel.state.value.formulaDraft != null) {
+                        configurationViewModel.cancelFormulaEdit()
+                    } else {
+                        cancelConfiguration()
+                    }
+                }
+            },
+        )
 
         setContent {
             FolioTheme(theme = themePreferences.current()) {
@@ -87,8 +100,35 @@ class WidgetConfigurationActivity : AppCompatActivity() {
                         onProviderSymbolChanged = configurationViewModel::updateProviderSymbol,
                         onMarketSelectionChanged = configurationViewModel::updateMarketSelection,
                         onAddMarket = configurationViewModel::addPendingMarket,
-                        onRemoveMarket = configurationViewModel::removeMarket,
-                        onMoveMarket = configurationViewModel::moveMarket,
+                        onMoveItem = configurationViewModel::moveItem,
+                        onRemoveItem = configurationViewModel::removeItem,
+                        onOpenFormulaEditor = { index ->
+                            configurationViewModel.openFormulaEditor(index)
+                            lifecycleScope.launch {
+                                configurationViewModel.refreshFormulaPreviewFromCache()
+                            }
+                        },
+                        onFormulaNameChanged = configurationViewModel::updateFormulaName,
+                        onFormulaAssetTypeChanged = configurationViewModel::updateFormulaAssetType,
+                        onFormulaExpressionChanged = { expression, cursor ->
+                            configurationViewModel.updateFormulaExpression(expression, cursor)
+                            lifecycleScope.launch {
+                                configurationViewModel.refreshFormulaPreviewFromCache()
+                            }
+                        },
+                        onInsertFormulaText = configurationViewModel::insertFormulaText,
+                        onInsertFormulaMarket = { selection ->
+                            configurationViewModel.insertFormulaMarket(selection)
+                            lifecycleScope.launch {
+                                configurationViewModel.refreshFormulaPreviewFromCache()
+                            }
+                        },
+                        onRemoveFormulaOperand = configurationViewModel::removeFormulaOperand,
+                        onApplyFormulaDraft = configurationViewModel::applyFormulaDraft,
+                        onCancelFormulaEdit = configurationViewModel::cancelFormulaEdit,
+                        onRefreshFormulaPreview = {
+                            lifecycleScope.launch { configurationViewModel.refreshFormulaPreview() }
+                        },
                         onSave = ::saveConfiguration,
                         onCancel = ::cancelConfiguration,
                     )
@@ -104,6 +144,9 @@ class WidgetConfigurationActivity : AppCompatActivity() {
                     return@launch
                 }
                 configurationViewModel.initialize(appWidgetId, kind, existing)
+                if (configurationViewModel.state.value.formulaDraft != null) {
+                    configurationViewModel.refreshFormulaPreviewFromCache()
+                }
             } catch (_: Exception) {
                 configurationViewModel.markLoadFailed()
             }

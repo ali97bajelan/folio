@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.Close
 import com.example.folio.PortfolioCodes
 import com.example.folio.R
 import com.example.folio.data.widget.MarketSelection
+import com.example.folio.data.widget.WatchItem
 import com.example.folio.data.widget.WidgetKind
 import com.example.folio.presentation.components.MarketInstrumentPicker
 import com.example.folio.presentation.design.FolioCard
@@ -66,15 +68,27 @@ internal fun WidgetConfigurationScreen(
     onProviderSymbolChanged: (String) -> Unit,
     onMarketSelectionChanged: (MarketSelection?) -> Unit,
     onAddMarket: () -> Unit,
-    onRemoveMarket: (com.example.folio.data.widget.MarketKey) -> Unit,
-    onMoveMarket: (Int, Int) -> Unit,
+    onMoveItem: (Int, Int) -> Unit,
+    onRemoveItem: (Long) -> Unit,
+    onOpenFormulaEditor: (Int?) -> Unit,
+    onFormulaNameChanged: (String) -> Unit,
+    onFormulaAssetTypeChanged: (String) -> Unit,
+    onFormulaExpressionChanged: (String, Int) -> Unit,
+    onInsertFormulaText: (String) -> Unit,
+    onInsertFormulaMarket: (MarketSelection) -> Unit,
+    onRemoveFormulaOperand: (Int) -> Unit,
+    onApplyFormulaDraft: () -> Unit,
+    onCancelFormulaEdit: () -> Unit,
+    onRefreshFormulaPreview: () -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val title = when (state.kind) {
-        WidgetKind.PORTFOLIO -> stringResource(R.string.widget_configure_portfolio_title)
-        WidgetKind.ASSET_PRICE -> stringResource(R.string.widget_configure_price_title)
-        null -> stringResource(R.string.widget_config_loading)
+    val editingFormula = state.formulaDraft != null
+    val title = when {
+        editingFormula -> stringResource(R.string.widget_formula_editor_title)
+        state.kind == WidgetKind.PORTFOLIO -> stringResource(R.string.widget_configure_portfolio_title)
+        state.kind == WidgetKind.ASSET_PRICE -> stringResource(R.string.widget_configure_price_title)
+        else -> stringResource(R.string.widget_config_loading)
     }
     FolioPage(
         title = title,
@@ -87,9 +101,9 @@ internal fun WidgetConfigurationScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FolioIconAction(
-                onClick = onCancel,
+                onClick = if (editingFormula) onCancelFormulaEdit else onCancel,
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.back),
+                contentDescription = stringResource(if (editingFormula) R.string.widget_formula_cancel else R.string.back),
             )
             Text(
                 text = title,
@@ -111,6 +125,22 @@ internal fun WidgetConfigurationScreen(
                 kind = FolioMessageKind.Error,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            state.formulaDraft != null -> FolioCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = FolioSpacing.medium,
+            ) {
+                MarketFormulaEditor(
+                    draft = state.formulaDraft,
+                    onNameChanged = onFormulaNameChanged,
+                    onExpressionChanged = onFormulaExpressionChanged,
+                    onInsertText = onInsertFormulaText,
+                    onInsertMarket = onInsertFormulaMarket,
+                    onAssetTypeChanged = onFormulaAssetTypeChanged,
+                    onRemoveOperand = onRemoveFormulaOperand,
+                    onRefreshPreview = onRefreshFormulaPreview,
+                )
+            }
 
             state.kind == WidgetKind.PORTFOLIO -> FolioCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -135,8 +165,9 @@ internal fun WidgetConfigurationScreen(
                     onProviderSymbolChanged = onProviderSymbolChanged,
                     onMarketSelectionChanged = onMarketSelectionChanged,
                     onAddMarket = onAddMarket,
-                    onRemoveMarket = onRemoveMarket,
-                    onMoveMarket = onMoveMarket,
+                    onMoveItem = onMoveItem,
+                    onRemoveItem = onRemoveItem,
+                    onOpenFormulaEditor = onOpenFormulaEditor,
                 )
             }
         }
@@ -150,18 +181,33 @@ internal fun WidgetConfigurationScreen(
         }
 
         Spacer(Modifier.height(FolioSpacing.extraSmall))
-        FolioPrimaryButton(
-            text = stringResource(R.string.save),
-            onClick = onSave,
-            enabled = state.canSave,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        FolioSecondaryButton(
-            text = stringResource(R.string.cancel),
-            onClick = onCancel,
-            enabled = !state.isSaving,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (editingFormula) {
+            FolioPrimaryButton(
+                text = stringResource(R.string.widget_formula_done),
+                onClick = onApplyFormulaDraft,
+                enabled = state.canApplyFormula && !state.isSaving,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FolioSecondaryButton(
+                text = stringResource(R.string.widget_formula_cancel),
+                onClick = onCancelFormulaEdit,
+                enabled = !state.isSaving,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            FolioPrimaryButton(
+                text = stringResource(R.string.save),
+                onClick = onSave,
+                enabled = state.canSave,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FolioSecondaryButton(
+                text = stringResource(R.string.cancel),
+                onClick = onCancel,
+                enabled = !state.isSaving,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -212,15 +258,16 @@ private fun PriceOptions(
     onProviderSymbolChanged: (String) -> Unit,
     onMarketSelectionChanged: (MarketSelection?) -> Unit,
     onAddMarket: () -> Unit,
-    onRemoveMarket: (com.example.folio.data.widget.MarketKey) -> Unit,
-    onMoveMarket: (Int, Int) -> Unit,
+    onMoveItem: (Int, Int) -> Unit,
+    onRemoveItem: (Long) -> Unit,
+    onOpenFormulaEditor: (Int?) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
         Text(
-            text = stringResource(R.string.widget_selected_assets),
+            text = stringResource(R.string.widget_formula_items),
             style = MaterialTheme.typography.titleSmall,
         )
-        if (state.markets.isEmpty()) {
+        if (state.items.isEmpty()) {
             FolioStateMessage(
                 message = stringResource(R.string.widget_market_required),
                 kind = FolioMessageKind.Empty,
@@ -232,12 +279,18 @@ private fun PriceOptions(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            ReorderableMarketList(
-                markets = state.markets,
-                onMove = onMoveMarket,
-                onRemove = onRemoveMarket,
+            WidgetItemList(
+                items = state.items,
+                onMove = onMoveItem,
+                onRemove = onRemoveItem,
+                onEditFormula = onOpenFormulaEditor,
             )
         }
+        FolioSecondaryButton(
+            text = stringResource(R.string.widget_formula_add),
+            onClick = { onOpenFormulaEditor(null) },
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         Text(
             text = stringResource(R.string.widget_add_asset),
@@ -291,6 +344,88 @@ private fun PriceOptions(
             )
         }
     }
+}
+
+@Composable
+private fun WidgetItemList(
+    items: List<WidgetConfigurationItemDraft>,
+    onMove: (Int, Int) -> Unit,
+    onRemove: (Long) -> Unit,
+    onEditFormula: (Int?) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+    ) {
+        itemsIndexed(items, key = { _, row -> row.draftId }) { index, row ->
+            val title = when (val item = row.item) {
+                is WatchItem.Market -> "${item.selection.symbol} · ${item.selection.displayName}"
+                is WatchItem.Formula -> item.name
+            }
+            val subtitle = when (val item = row.item) {
+                is WatchItem.Market -> stringResource(providerLabel(item.selection.key.provider))
+                is WatchItem.Formula -> stringResource(R.string.widget_formula_edit)
+            }
+            val isFormula = row.item is WatchItem.Formula
+            val moveUpDescription = stringResource(R.string.widget_item_move_up, title)
+            val moveDownDescription = stringResource(R.string.widget_item_move_down, title)
+            FolioListRow(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = if (isFormula) ({ onEditFormula(index) }) else null,
+                leading = {
+                    Text(
+                        text = if (isFormula) "ƒx" else "•",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                },
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { if (index > 0) onMove(index, index - 1) },
+                            enabled = index > 0,
+                            modifier = Modifier.semantics {
+                                contentDescription = moveUpDescription
+                            },
+                        ) {
+                            Text("↑")
+                        }
+                        IconButton(
+                            onClick = { if (index < items.lastIndex) onMove(index, index + 1) },
+                            enabled = index < items.lastIndex,
+                            modifier = Modifier.semantics {
+                                contentDescription = moveDownDescription
+                            },
+                        ) {
+                            Text("↓")
+                        }
+                        FolioIconAction(
+                            onClick = { onRemove(row.draftId) },
+                            icon = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.widget_item_remove, title),
+                        )
+                    }
+                },
+                verticalPadding = FolioSpacing.extraSmall,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall)) {
+                    Text(text = title, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal fun providerLabel(provider: String): Int = when (provider) {
+    PortfolioCodes.NOBITEX -> R.string.widget_asset_price_provider_nobitex
+    PortfolioCodes.ABANTETHER -> R.string.widget_asset_price_provider_abantether
+    PortfolioCodes.TSETMC -> R.string.widget_asset_price_provider_tsetmc
+    PortfolioCodes.RAHAVARD -> R.string.widget_asset_price_provider_rahavard
+    else -> R.string.widget_asset_price_provider_unknown
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -438,7 +573,7 @@ private fun marketReorderKey(selection: MarketSelection): String =
     "${selection.key.provider}\u0000${selection.key.providerSymbol}"
 
 @Composable
-private fun AssetTypeSelector(
+internal fun AssetTypeSelector(
     selected: String,
     onSelected: (String) -> Unit,
 ) {

@@ -63,8 +63,7 @@ internal fun buildMarketRefreshTargets(
     configurations
         .filter { it.kind == WidgetKind.ASSET_PRICE }
         .forEach { configuration ->
-            configuration.markets.forEach { market ->
-                val savedKey = market.key
+            configuration.quoteKeys.forEach { savedKey ->
                 val token = WidgetSelectionToken(configuration.appWidgetId, configuration.revision, savedKey)
                 try {
                     val canonicalKey = quoteClient.canonicalKey(savedKey.provider, savedKey.providerSymbol)
@@ -95,7 +94,7 @@ internal fun isCurrentWidgetSelection(
     configuration.appWidgetId == token.appWidgetId &&
         configuration.revision == token.revision &&
         configuration.kind == WidgetKind.ASSET_PRICE &&
-        configuration.markets.any { it.key == token.key }
+        configuration.quoteKeys.contains(token.key)
 }
 
 internal fun widgetQuoteForAttempt(

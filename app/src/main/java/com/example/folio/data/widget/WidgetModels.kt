@@ -22,12 +22,30 @@ data class MarketSelection(
     val selectionId: Long = 0L,
 )
 
+sealed interface WatchItem {
+    data class Market(val selection: MarketSelection) : WatchItem
+
+    data class Formula(
+        val formulaId: Long,
+        val name: String,
+        val expression: String,
+        val operands: List<MarketSelection>,
+    ) : WatchItem {
+        init {
+            require(formulaId >= 0L) { "Formula id cannot be negative." }
+            require(name.isNotBlank() && name.length <= 40) {
+                "Formula name must contain 1 to 40 characters."
+            }
+        }
+    }
+}
+
 data class WidgetConfiguration(
     val appWidgetId: Int,
     val kind: WidgetKind,
     val currency: String,
     val hideTotal: Boolean,
-    val markets: List<MarketSelection>,
+    val items: List<WatchItem>,
     val revision: Long,
 ) {
     constructor(
@@ -42,11 +60,24 @@ data class WidgetConfiguration(
         kind = kind,
         currency = currency,
         hideTotal = hideTotal,
-        markets = listOfNotNull(market),
+        items = listOfNotNull(market?.let(WatchItem::Market)),
         revision = revision,
     )
 
+    val markets: List<MarketSelection>
+        get() = items.filterIsInstance<WatchItem.Market>().map(WatchItem.Market::selection)
+
     val market: MarketSelection? get() = markets.firstOrNull()
+
+    val quoteKeys: Set<MarketKey>
+        get() = buildSet {
+            items.forEach { item ->
+                when (item) {
+                    is WatchItem.Market -> add(item.selection.key)
+                    is WatchItem.Formula -> item.operands.forEach { add(it.key) }
+                }
+            }
+        }
 }
 
 enum class QuoteStatus {
@@ -68,6 +99,14 @@ data class WidgetQuote(
     val previousPrice: BigDecimal? = null,
     val changePercent: BigDecimal? = null,
 )
+
+data class MarketWatchSnapshot(
+    val configuration: WidgetConfiguration,
+    val quotes: Map<MarketKey, WidgetQuote>,
+) {
+    val revision: Long get() = configuration.revision
+    val keys: Set<MarketKey> get() = configuration.quoteKeys
+}
 
 data class WidgetPortfolioSnapshot(
     val total: BigDecimal?,
@@ -92,19 +131,40 @@ internal fun WidgetConfiguration.validate() {
     }
 
     when (kind) {
-        WidgetKind.PORTFOLIO -> {
-            require(market == null) { "Portfolio widgets cannot select a market." }
+        WidgetKind.PORTFOLIO -> require(items.isEmpty()) {
+            "Portfolio widgets cannot contain watch items."
         }
 
         WidgetKind.ASSET_PRICE -> {
             require(!hideTotal) { "Asset price widgets cannot hide a portfolio total." }
-            val selection = requireNotNull(market) { "Asset price widgets require a market." }
-            selection.key.validate()
-            require(selection.displayName.isNotBlank()) { "Market display name cannot be blank." }
-            require(selection.symbol.isNotBlank()) { "Market symbol cannot be blank." }
-            require(selection.assetType.isNotBlank()) { "Market asset type cannot be blank." }
+            require(items.isNotEmpty()) { "Market watch widgets require at least one item." }
+            val marketKeys = mutableSetOf<MarketKey>()
+            items.forEach { item ->
+                when (item) {
+                    is WatchItem.Market -> {
+                        item.selection.validate()
+                        require(marketKeys.add(item.selection.key)) {
+                            "A market can only appear once in the item list."
+                        }
+                    }
+
+                    is WatchItem.Formula -> {
+                        item.operands.forEach(MarketSelection::validate)
+                        require(parseMarketFormula(item.expression, item.operands) is FormulaParseResult.Parsed) {
+                            "Formula expression is invalid."
+                        }
+                    }
+                }
+            }
         }
     }
+}
+
+private fun MarketSelection.validate() {
+    key.validate()
+    require(displayName.isNotBlank()) { "Market display name cannot be blank." }
+    require(symbol.isNotBlank()) { "Market symbol cannot be blank." }
+    require(assetType.isNotBlank()) { "Market asset type cannot be blank." }
 }
 
 internal fun MarketKey.validate() {

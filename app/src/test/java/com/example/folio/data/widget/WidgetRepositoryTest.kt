@@ -29,7 +29,7 @@ class WidgetRepositoryTest {
         )
         valid.validate()
 
-        val invalid = valid.copy(markets = emptyList())
+        val invalid = valid.copy(items = emptyList())
         assertThrows(IllegalArgumentException::class.java) { invalid.validate() }
     }
 

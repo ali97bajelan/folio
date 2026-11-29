@@ -7,6 +7,7 @@ import com.example.folio.data.widget.QuoteStatus
 import com.example.folio.data.widget.WidgetConfiguration
 import com.example.folio.data.widget.WidgetKind
 import com.example.folio.data.widget.WidgetQuote
+import com.example.folio.data.widget.WatchItem
 import java.math.BigDecimal
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -120,7 +121,7 @@ class AssetPriceWidgetPresentationTest {
             market = previousMarket,
             revision = 2,
         )
-        val current = loaded.copy(markets = listOf(changedMarket), revision = 3)
+        val current = loaded.copy(items = listOf(WatchItem.Market(changedMarket)), revision = 3)
 
         assertFalse(isCurrentAssetPriceConfiguration(loaded, current))
     }

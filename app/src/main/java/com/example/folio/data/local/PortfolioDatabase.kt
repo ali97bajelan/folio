@@ -5,6 +5,8 @@ import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.folio.data.widget.WidgetConfigurationEntity
+import com.example.folio.data.widget.WidgetFormulaItemEntity
+import com.example.folio.data.widget.WidgetFormulaOperandEntity
 import com.example.folio.data.widget.WidgetMarketSelectionEntity
 import com.example.folio.data.widget.WidgetDao
 import com.example.folio.data.widget.WidgetQuoteEntity
@@ -224,7 +226,43 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
-@Database(entities = [TagEntity::class, LocationEntity::class, AssetEntity::class, AssetTagCrossRef::class, TransactionEntity::class, AssetPriceEntity::class, AssetValuationEntity::class, PortfolioSnapshotEntity::class, ProviderRefreshEntity::class, WidgetConfigurationEntity::class, WidgetMarketSelectionEntity::class, WidgetQuoteEntity::class], version = 7, exportSchema = true)
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            """CREATE TABLE IF NOT EXISTS `widget_formula_item` (
+                `formula_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `app_widget_id` INTEGER NOT NULL,
+                `position` INTEGER NOT NULL,
+                `name` TEXT NOT NULL,
+                `expression` TEXT NOT NULL,
+                FOREIGN KEY(`app_widget_id`) REFERENCES `widget_configuration`(`app_widget_id`)
+                    ON UPDATE CASCADE ON DELETE CASCADE
+            )""".trimIndent(),
+        )
+        database.execSQL(
+            """CREATE TABLE IF NOT EXISTS `widget_formula_operand` (
+                `formula_id` INTEGER NOT NULL,
+                `slot` INTEGER NOT NULL,
+                `provider` TEXT NOT NULL,
+                `provider_symbol` TEXT NOT NULL,
+                `display_name` TEXT NOT NULL,
+                `symbol` TEXT NOT NULL,
+                `asset_type` TEXT NOT NULL,
+                PRIMARY KEY(`formula_id`, `slot`),
+                FOREIGN KEY(`formula_id`) REFERENCES `widget_formula_item`(`formula_id`)
+                    ON UPDATE CASCADE ON DELETE CASCADE
+            )""".trimIndent(),
+        )
+        database.execSQL(
+            "CREATE INDEX index_widget_formula_item_app_widget_id_position ON widget_formula_item(app_widget_id, position)",
+        )
+        database.execSQL(
+            "CREATE INDEX index_widget_formula_operand_provider_provider_symbol ON widget_formula_operand(provider, provider_symbol)",
+        )
+    }
+}
+
+@Database(entities = [TagEntity::class, LocationEntity::class, AssetEntity::class, AssetTagCrossRef::class, TransactionEntity::class, AssetPriceEntity::class, AssetValuationEntity::class, PortfolioSnapshotEntity::class, ProviderRefreshEntity::class, WidgetConfigurationEntity::class, WidgetMarketSelectionEntity::class, WidgetFormulaItemEntity::class, WidgetFormulaOperandEntity::class, WidgetQuoteEntity::class], version = 8, exportSchema = true)
 @TypeConverters(DbConverters::class)
 abstract class PortfolioDatabase : RoomDatabase() {
     abstract fun dao(): PortfolioDao

@@ -267,8 +267,12 @@ private fun ManagedWidgetCard(
                 )
             } else if (entry.kind == WidgetKind.ASSET_PRICE) {
                 Text(
-                    text = configuration.markets.joinToString(separator = " · ") {
-                        "${it.displayName} (${it.symbol})"
+                    text = configuration.items.joinToString(separator = " · ") { item ->
+                        when (item) {
+                            is com.example.folio.data.widget.WatchItem.Market ->
+                                "${item.selection.displayName} (${item.selection.symbol})"
+                            is com.example.folio.data.widget.WatchItem.Formula -> item.name
+                        }
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

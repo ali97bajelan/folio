@@ -89,7 +89,11 @@ internal fun formatAssetPriceAmount(
         minimumFractionDigits = 0
         roundingMode = RoundingMode.DOWN
     }.format(price)
-    val displayCurrency = normalizedCurrency
+    val displayCurrency = if (normalizedCurrency == PortfolioCodes.IRT) {
+        tomanCurrencyLabel
+    } else {
+        normalizedCurrency
+    }
     return "$number $displayCurrency"
 }
 
