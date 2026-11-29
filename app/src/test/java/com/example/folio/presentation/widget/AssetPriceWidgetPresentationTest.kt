@@ -23,8 +23,8 @@ class AssetPriceWidgetPresentationTest {
     @Test
     fun native_currency_format_keeps_irt_amount_in_toman_units() {
         assertEquals(
-            "1,234,567 toman (IRT)",
-            formatAssetPriceAmount(BigDecimal("1234567"), PortfolioCodes.IRT, "toman (IRT)"),
+            "1,234,567 toman",
+            formatAssetPriceAmount(BigDecimal("1234567"), PortfolioCodes.IRT, "toman"),
         )
     }
 

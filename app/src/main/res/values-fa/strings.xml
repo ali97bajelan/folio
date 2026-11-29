@@ -142,6 +142,11 @@
     <string name="widget_market_watch_compact_title">دیده‌بان بازار</string>
     <string name="widget_market_watch_updated">به‌روزرسانی %1$s</string>
     <string name="widget_market_watch_cached_age">ذخیره‌شده · %1$s</string>
+    <string name="widget_market_watch_cached_age_compact">ذخیره %1$s</string>
+    <string name="widget_market_watch_age_minutes_compact">%1$dm پیش</string>
+    <string name="widget_market_watch_age_hours_compact">%1$dh پیش</string>
+    <string name="widget_market_watch_age_days_compact">%1$dd پیش</string>
+    <string name="widget_market_watch_cached">ذخیره‌شده</string>
     <string name="widget_formula_invalid">فرمول نامعتبر</string>
     <string name="widget_formula_waiting">در انتظار قیمت‌ها</string>
     <string name="widget_formula_price_unavailable">قیمت در دسترس نیست</string>
@@ -196,7 +201,7 @@
     <string name="widget_asset_price_provider_tsetmc">TSETMC</string>
     <string name="widget_asset_price_provider_rahavard">ره‌آورد</string>
     <string name="widget_asset_price_provider_unknown">ارائه‌دهندهٔ بازار</string>
-    <string name="widget_asset_price_currency_irt">تومان · IRT</string>
+    <string name="widget_asset_price_currency_irt">تومان</string>
     <string name="widget_asset_price_unavailable">قیمت در دسترس نیست</string>
     <string name="widget_asset_price_updating">در حال به‌روزرسانی</string>
     <string name="widget_asset_price_refresh_failed">ناموفق/آفلاین · ذخیره‌شده</string>

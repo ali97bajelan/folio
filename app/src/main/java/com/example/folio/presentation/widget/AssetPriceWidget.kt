@@ -482,7 +482,8 @@ private fun MarketFormulaQuoteRow(
                         maxLines = 1,
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurface,
-                            fontSize = FolioWidgetTokens.Type.body,
+                            fontSize = if (compact) FolioWidgetTokens.Type.bodyLarge
+                            else FolioWidgetTokens.Type.titleLarge,
                             fontWeight = FontWeight.Medium,
                         ),
                     )
@@ -506,7 +507,7 @@ private fun MarketFormulaQuoteRow(
                     style = TextStyle(
                         color = if (presentation.value == null) GlanceTheme.colors.onSurfaceVariant
                         else GlanceTheme.colors.onSurface,
-                        fontSize = if (compact) FolioWidgetTokens.Type.bodyLarge else FolioWidgetTokens.Type.title,
+                        fontSize = if (compact) FolioWidgetTokens.Type.priceCompact else FolioWidgetTokens.Type.price,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
@@ -617,7 +618,8 @@ private fun AssetPriceQuoteRow(
     val provider = assetPriceProviderLabel(context, selection.key.provider)
     val symbol = selection.symbol.trim().ifBlank { selection.key.providerSymbol }
     val displayName = selection.displayName.trim().takeUnless {
-        it.equals(symbol, ignoreCase = true)
+        it.equals(symbol, ignoreCase = true) ||
+            selection.key.provider.equals(PortfolioCodes.NOBITEX, ignoreCase = true)
     }
     val amount = presentation.price?.let { price ->
         formatAssetPriceAmount(
@@ -637,10 +639,16 @@ private fun AssetPriceQuoteRow(
     val cachedAge = displayRow.quoteAge?.let {
         context.getString(R.string.widget_market_watch_cached_age, it)
     }
+    val compactCachedAge = formatCompactAssetPriceQuoteAge(
+        context = context,
+        quotedAt = displayRow.quoteAt,
+        now = Instant.now(),
+    )
     val stateText = listOf(status.takeIf(String::isNotBlank), cachedAge)
         .filterNotNull()
         .joinToString(" · ")
         .ifBlank { null }
+    val badgeStateText = compactCachedAge ?: status.takeIf(String::isNotBlank)
     val isWarning = loadFailed || presentation.refreshFailed || presentation.unsupported ||
         presentation.freshness == AssetPriceQuoteFreshness.STALE
     val compactMeta = if (isWarning && status.isNotBlank()) status else provider
@@ -683,8 +691,8 @@ private fun AssetPriceQuoteRow(
                         Spacer(modifier = GlanceModifier.height(FolioSpacing.extraSmall))
                         MarketWatchProviderState(
                             provider = provider,
-                            stateText = stateText,
-                            highlighted = stateText != null,
+                            stateText = badgeStateText,
+                            highlighted = badgeStateText != null,
                         )
                     }
                     Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
@@ -847,7 +855,6 @@ private fun MarketWatchProviderState(
     ) {
         Text(
             text = provider,
-            modifier = GlanceModifier.defaultWeight(),
             maxLines = 1,
             style = TextStyle(
                 color = GlanceTheme.colors.onSurfaceVariant,
@@ -855,7 +862,7 @@ private fun MarketWatchProviderState(
             ),
         )
         stateText?.let { text ->
-            Spacer(modifier = GlanceModifier.width(FolioSpacing.extraSmall))
+            Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
             Box(
                 modifier = GlanceModifier
                     .background(
@@ -864,7 +871,7 @@ private fun MarketWatchProviderState(
                     )
                     .cornerRadius(FolioWidgetTokens.Shape.stateChip)
                     .padding(
-                        horizontal = FolioWidgetTokens.Spacing.stateHorizontal,
+                        horizontal = FolioWidgetTokens.Spacing.tiny,
                         vertical = FolioWidgetTokens.Spacing.stateVertical,
                     ),
                 contentAlignment = Alignment.Center,
@@ -1057,6 +1064,32 @@ private fun assetPriceProviderLabel(context: Context, provider: String): String 
             else -> R.string.widget_asset_price_provider_unknown
         },
     )
+
+private fun formatCompactAssetPriceQuoteAge(
+    context: Context,
+    quotedAt: Instant?,
+    now: Instant,
+): String? {
+    if (quotedAt == null) return null
+    val elapsed = Duration.between(quotedAt, now).coerceAtLeast(Duration.ZERO)
+    if (elapsed < Duration.ofMinutes(1)) return null
+    val ageLabel = when {
+        elapsed < Duration.ofHours(1) -> context.getString(
+            R.string.widget_market_watch_age_minutes_compact,
+            elapsed.toMinutes().coerceAtLeast(1).toInt(),
+        )
+        elapsed < Duration.ofDays(1) -> context.getString(
+            R.string.widget_market_watch_age_hours_compact,
+            elapsed.toHours().toInt(),
+        )
+        elapsed < Duration.ofDays(3) -> context.getString(
+            R.string.widget_market_watch_age_days_compact,
+            elapsed.toDays().toInt(),
+        )
+        else -> return context.getString(R.string.widget_market_watch_cached)
+    }
+    return context.getString(R.string.widget_market_watch_cached_age_compact, ageLabel)
+}
 
 private fun formatAssetPriceQuoteAge(
     context: Context,
