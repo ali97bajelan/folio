@@ -74,10 +74,11 @@ class WidgetConfigurationActivity : AppCompatActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (configurationViewModel.state.value.formulaDraft != null) {
-                        configurationViewModel.cancelFormulaEdit()
-                    } else {
-                        cancelConfiguration()
+                    val currentState = configurationViewModel.state.value
+                    when {
+                        currentState.formulaDraft != null -> configurationViewModel.cancelFormulaEdit()
+                        currentState.assetEditorOpen -> configurationViewModel.cancelAssetEditor()
+                        else -> cancelConfiguration()
                     }
                 }
             },
@@ -100,6 +101,8 @@ class WidgetConfigurationActivity : AppCompatActivity() {
                         onProviderSymbolChanged = configurationViewModel::updateProviderSymbol,
                         onMarketSelectionChanged = configurationViewModel::updateMarketSelection,
                         onAddMarket = configurationViewModel::addPendingMarket,
+                        onOpenAssetEditor = configurationViewModel::openAssetEditor,
+                        onCancelAssetEditor = configurationViewModel::cancelAssetEditor,
                         onMoveItem = configurationViewModel::moveItem,
                         onRemoveItem = configurationViewModel::removeItem,
                         onOpenFormulaEditor = { index ->

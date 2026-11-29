@@ -68,6 +68,8 @@ internal fun WidgetConfigurationScreen(
     onProviderSymbolChanged: (String) -> Unit,
     onMarketSelectionChanged: (MarketSelection?) -> Unit,
     onAddMarket: () -> Unit,
+    onOpenAssetEditor: () -> Unit,
+    onCancelAssetEditor: () -> Unit,
     onMoveItem: (Int, Int) -> Unit,
     onRemoveItem: (Long) -> Unit,
     onOpenFormulaEditor: (Int?) -> Unit,
@@ -84,8 +86,10 @@ internal fun WidgetConfigurationScreen(
     onCancel: () -> Unit,
 ) {
     val editingFormula = state.formulaDraft != null
+    val addingAsset = state.assetEditorOpen
     val title = when {
         editingFormula -> stringResource(R.string.widget_formula_editor_title)
+        addingAsset -> stringResource(R.string.widget_add_asset)
         state.kind == WidgetKind.PORTFOLIO -> stringResource(R.string.widget_configure_portfolio_title)
         state.kind == WidgetKind.ASSET_PRICE -> stringResource(R.string.widget_configure_price_title)
         else -> stringResource(R.string.widget_config_loading)
@@ -101,9 +105,19 @@ internal fun WidgetConfigurationScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FolioIconAction(
-                onClick = if (editingFormula) onCancelFormulaEdit else onCancel,
+                onClick = when {
+                    editingFormula -> onCancelFormulaEdit
+                    addingAsset -> onCancelAssetEditor
+                    else -> onCancel
+                },
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(if (editingFormula) R.string.widget_formula_cancel else R.string.back),
+                contentDescription = stringResource(
+                    when {
+                        editingFormula -> R.string.widget_formula_cancel
+                        addingAsset -> R.string.cancel
+                        else -> R.string.back
+                    },
+                ),
             )
             Text(
                 text = title,
@@ -142,6 +156,20 @@ internal fun WidgetConfigurationScreen(
                 )
             }
 
+            state.assetEditorOpen -> FolioCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = FolioSpacing.medium,
+            ) {
+                AssetOptions(
+                    state = state,
+                    onAssetTypeChanged = onAssetTypeChanged,
+                    onProviderChanged = onProviderChanged,
+                    onQueryChanged = onQueryChanged,
+                    onProviderSymbolChanged = onProviderSymbolChanged,
+                    onMarketSelectionChanged = onMarketSelectionChanged,
+                )
+            }
+
             state.kind == WidgetKind.PORTFOLIO -> FolioCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = FolioSpacing.medium,
@@ -159,15 +187,10 @@ internal fun WidgetConfigurationScreen(
             ) {
                 PriceOptions(
                     state = state,
-                    onAssetTypeChanged = onAssetTypeChanged,
-                    onProviderChanged = onProviderChanged,
-                    onQueryChanged = onQueryChanged,
-                    onProviderSymbolChanged = onProviderSymbolChanged,
-                    onMarketSelectionChanged = onMarketSelectionChanged,
-                    onAddMarket = onAddMarket,
                     onMoveItem = onMoveItem,
                     onRemoveItem = onRemoveItem,
                     onOpenFormulaEditor = onOpenFormulaEditor,
+                    onOpenAssetEditor = onOpenAssetEditor,
                 )
             }
         }
@@ -181,32 +204,49 @@ internal fun WidgetConfigurationScreen(
         }
 
         Spacer(Modifier.height(FolioSpacing.extraSmall))
-        if (editingFormula) {
-            FolioPrimaryButton(
-                text = stringResource(R.string.widget_formula_done),
-                onClick = onApplyFormulaDraft,
-                enabled = state.canApplyFormula && !state.isSaving,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            FolioSecondaryButton(
-                text = stringResource(R.string.widget_formula_cancel),
-                onClick = onCancelFormulaEdit,
-                enabled = !state.isSaving,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            FolioPrimaryButton(
-                text = stringResource(R.string.save),
-                onClick = onSave,
-                enabled = state.canSave,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            FolioSecondaryButton(
-                text = stringResource(R.string.cancel),
-                onClick = onCancel,
-                enabled = !state.isSaving,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        when {
+            editingFormula -> {
+                FolioPrimaryButton(
+                    text = stringResource(R.string.widget_formula_done),
+                    onClick = onApplyFormulaDraft,
+                    enabled = state.canApplyFormula && !state.isSaving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FolioSecondaryButton(
+                    text = stringResource(R.string.widget_formula_cancel),
+                    onClick = onCancelFormulaEdit,
+                    enabled = !state.isSaving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            addingAsset -> {
+                FolioPrimaryButton(
+                    text = stringResource(R.string.widget_add_selected_asset),
+                    onClick = onAddMarket,
+                    enabled = state.canAddMarket && !state.isSaving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FolioSecondaryButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = onCancelAssetEditor,
+                    enabled = !state.isSaving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            else -> {
+                FolioPrimaryButton(
+                    text = stringResource(R.string.save),
+                    onClick = onSave,
+                    enabled = state.canSave,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FolioSecondaryButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = onCancel,
+                    enabled = !state.isSaving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
@@ -252,15 +292,10 @@ private fun PortfolioOptions(
 @Composable
 private fun PriceOptions(
     state: WidgetConfigurationUiState,
-    onAssetTypeChanged: (String) -> Unit,
-    onProviderChanged: (String) -> Unit,
-    onQueryChanged: (String) -> Unit,
-    onProviderSymbolChanged: (String) -> Unit,
-    onMarketSelectionChanged: (MarketSelection?) -> Unit,
-    onAddMarket: () -> Unit,
     onMoveItem: (Int, Int) -> Unit,
     onRemoveItem: (Long) -> Unit,
     onOpenFormulaEditor: (Int?) -> Unit,
+    onOpenAssetEditor: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
         Text(
@@ -291,11 +326,24 @@ private fun PriceOptions(
             onClick = { onOpenFormulaEditor(null) },
             modifier = Modifier.fillMaxWidth(),
         )
-
-        Text(
+        FolioSecondaryButton(
             text = stringResource(R.string.widget_add_asset),
-            style = MaterialTheme.typography.titleSmall,
+            onClick = onOpenAssetEditor,
+            modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+@Composable
+private fun AssetOptions(
+    state: WidgetConfigurationUiState,
+    onAssetTypeChanged: (String) -> Unit,
+    onProviderChanged: (String) -> Unit,
+    onQueryChanged: (String) -> Unit,
+    onProviderSymbolChanged: (String) -> Unit,
+    onMarketSelectionChanged: (MarketSelection?) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
         AssetTypeSelector(
             selected = state.assetType,
             onSelected = onAssetTypeChanged,
@@ -321,7 +369,7 @@ private fun PriceOptions(
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            val alreadyAdded = state.markets.any { it.key == pending.key }
+            val alreadyAdded = state.marketDuplicate
             val pendingMessage = if (alreadyAdded) {
                 stringResource(R.string.widget_market_duplicate, pending.displayName)
             } else {
@@ -334,12 +382,6 @@ private fun PriceOptions(
             FolioStateMessage(
                 message = pendingMessage,
                 kind = if (alreadyAdded) FolioMessageKind.Info else FolioMessageKind.Empty,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            FolioSecondaryButton(
-                text = stringResource(R.string.widget_add_selected_asset),
-                onClick = onAddMarket,
-                enabled = !alreadyAdded,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

@@ -66,12 +66,14 @@ internal data class WidgetConfigurationUiState(
     val items: List<WidgetConfigurationItemDraft> = emptyList(),
     val nextDraftId: Long = 1L,
     val formulaDraft: WidgetFormulaEditorDraft? = null,
+    val assetEditorOpen: Boolean = false,
     val assetType: String = PortfolioCodes.CRYPTO,
     val provider: String = "",
     val query: String = "",
     val providerSymbol: String = "",
     val market: MarketSelection? = null,
     val marketValidated: Boolean = false,
+    val marketDuplicate: Boolean = false,
     val isSaving: Boolean = false,
     val saveError: Boolean = false,
     val loadError: Boolean = false,
@@ -82,8 +84,12 @@ internal data class WidgetConfigurationUiState(
     val canApplyFormula: Boolean
         get() = formulaDraft?.canApply == true
 
+    val canAddMarket: Boolean
+        get() = assetEditorOpen && marketValidated && market != null && !marketDuplicate
+
     val canSave: Boolean
-        get() = initialized && !isLoading && !isSaving && !loadError && formulaDraft == null && (when (kind) {
+        get() = initialized && !isLoading && !isSaving && !loadError &&
+            formulaDraft == null && !assetEditorOpen && (when (kind) {
             WidgetKind.PORTFOLIO -> true
             WidgetKind.ASSET_PRICE -> items.isNotEmpty()
             null -> false
@@ -210,11 +216,42 @@ internal class WidgetConfigurationViewModel(
         }
     }
 
+    fun openAssetEditor() {
+        val current = _state.value
+        if (current.kind != WidgetKind.ASSET_PRICE || current.formulaDraft != null) return
+        update {
+            it.copy(
+                assetEditorOpen = true,
+                provider = "",
+                query = "",
+                providerSymbol = "",
+                market = null,
+                marketValidated = false,
+                saveError = false,
+            )
+        }
+    }
+
+    fun cancelAssetEditor() {
+        if (!_state.value.assetEditorOpen) return
+        update {
+            it.copy(
+                assetEditorOpen = false,
+                provider = "",
+                query = "",
+                providerSymbol = "",
+                market = null,
+                marketValidated = false,
+                saveError = false,
+            )
+        }
+    }
+
     fun addPendingMarket() {
         val current = _state.value
         val selection = current.market?.takeIf { current.marketValidated } ?: return
+        if (current.marketDuplicate) return
         val canonical = canonicalKey(selection.key)
-        if (current.markets.any { canonicalKey(it.key) == canonical }) return
         update {
             it.copy(
                 items = it.items + WidgetConfigurationItemDraft(
@@ -222,6 +259,7 @@ internal class WidgetConfigurationViewModel(
                     item = WatchItem.Market(selection.copy(key = canonical)),
                 ),
                 nextDraftId = it.nextDraftId + 1L,
+                assetEditorOpen = false,
                 market = null,
                 marketValidated = false,
                 provider = "",
@@ -585,7 +623,8 @@ internal class WidgetConfigurationViewModel(
         setState(transform(_state.value))
     }
 
-    private fun setState(value: WidgetConfigurationUiState) {
+    private fun setState(newValue: WidgetConfigurationUiState) {
+        val value = withMarketDuplicate(newValue)
         _state.value = value
         savedStateHandle[KEY_WIDGET_ID] = value.appWidgetId
         savedStateHandle[KEY_KIND] = value.kind?.name
@@ -593,6 +632,7 @@ internal class WidgetConfigurationViewModel(
         savedStateHandle[KEY_CURRENCY] = value.currency
         savedStateHandle[KEY_HIDE_TOTAL] = value.hideTotal
         savedStateHandle[KEY_ASSET_TYPE] = value.assetType
+        savedStateHandle[KEY_ASSET_EDITOR_OPEN] = value.assetEditorOpen
         savedStateHandle[KEY_PROVIDER] = value.provider
         savedStateHandle[KEY_QUERY] = value.query
         savedStateHandle[KEY_PROVIDER_SYMBOL] = value.providerSymbol
@@ -622,6 +662,14 @@ internal class WidgetConfigurationViewModel(
         savedStateHandle[KEY_FORMULA_EDITOR_ASSET_TYPE] = editor?.assetType
         savedStateHandle[KEY_FORMULA_EDITOR_LIMIT] = editor?.limitReached ?: false
         savedStateHandle[KEY_FORMULA_EDITOR_REQUEST_ID] = editor?.requestId
+    }
+
+    private fun withMarketDuplicate(value: WidgetConfigurationUiState): WidgetConfigurationUiState {
+        val pending = value.market?.takeIf { value.marketValidated }
+            ?: return value.copy(marketDuplicate = false)
+        val canonical = canonicalKey(pending.key)
+        val duplicate = value.markets.any { canonicalKey(it.key) == canonical }
+        return value.copy(marketDuplicate = duplicate)
     }
 
     private fun readSavedState(): WidgetConfigurationUiState {
@@ -693,23 +741,26 @@ internal class WidgetConfigurationViewModel(
             null
         }
 
-        return WidgetConfigurationUiState(
-            appWidgetId = savedStateHandle.get<Int>(KEY_WIDGET_ID),
-            kind = savedStateHandle.get<String>(KEY_KIND)?.let { runCatching { WidgetKind.valueOf(it) }.getOrNull() },
-            initialized = savedStateHandle.get<Boolean>(KEY_INITIALIZED) ?: false,
-            isLoading = savedStateHandle.get<Boolean>(KEY_INITIALIZED) != true,
-            currency = savedStateHandle.get<String>(KEY_CURRENCY) ?: PortfolioCodes.IRT,
-            hideTotal = savedStateHandle.get<Boolean>(KEY_HIDE_TOTAL) ?: false,
-            items = rows,
-            nextDraftId = nextDraftId,
-            formulaDraft = editor,
-            assetType = savedStateHandle.get<String>(KEY_ASSET_TYPE) ?: market?.assetType ?: PortfolioCodes.CRYPTO,
-            provider = savedStateHandle.get<String>(KEY_PROVIDER).orEmpty(),
-            query = savedStateHandle.get<String>(KEY_QUERY).orEmpty(),
-            providerSymbol = savedStateHandle.get<String>(KEY_PROVIDER_SYMBOL).orEmpty(),
-            market = market,
-            marketValidated = savedStateHandle.get<Boolean>(KEY_MARKET_VALIDATED) ?: (market != null),
-            loadError = savedStateHandle.get<Boolean>(KEY_LOAD_ERROR) ?: false,
+        return withMarketDuplicate(
+            WidgetConfigurationUiState(
+                appWidgetId = savedStateHandle.get<Int>(KEY_WIDGET_ID),
+                kind = savedStateHandle.get<String>(KEY_KIND)?.let { runCatching { WidgetKind.valueOf(it) }.getOrNull() },
+                initialized = savedStateHandle.get<Boolean>(KEY_INITIALIZED) ?: false,
+                isLoading = savedStateHandle.get<Boolean>(KEY_INITIALIZED) != true,
+                currency = savedStateHandle.get<String>(KEY_CURRENCY) ?: PortfolioCodes.IRT,
+                hideTotal = savedStateHandle.get<Boolean>(KEY_HIDE_TOTAL) ?: false,
+                items = rows,
+                nextDraftId = nextDraftId,
+                formulaDraft = editor,
+                assetEditorOpen = savedStateHandle.get<Boolean>(KEY_ASSET_EDITOR_OPEN) ?: false,
+                assetType = savedStateHandle.get<String>(KEY_ASSET_TYPE) ?: market?.assetType ?: PortfolioCodes.CRYPTO,
+                provider = savedStateHandle.get<String>(KEY_PROVIDER).orEmpty(),
+                query = savedStateHandle.get<String>(KEY_QUERY).orEmpty(),
+                providerSymbol = savedStateHandle.get<String>(KEY_PROVIDER_SYMBOL).orEmpty(),
+                market = market,
+                marketValidated = savedStateHandle.get<Boolean>(KEY_MARKET_VALIDATED) ?: (market != null),
+                loadError = savedStateHandle.get<Boolean>(KEY_LOAD_ERROR) ?: false,
+            ),
         )
     }
 
@@ -817,6 +868,7 @@ internal class WidgetConfigurationViewModel(
         const val KEY_CURRENCY = "widget_configuration.currency"
         const val KEY_HIDE_TOTAL = "widget_configuration.hide_total"
         const val KEY_ASSET_TYPE = "widget_configuration.asset_type"
+        const val KEY_ASSET_EDITOR_OPEN = "widget_configuration.asset_editor.open"
         const val KEY_PROVIDER = "widget_configuration.provider"
         const val KEY_QUERY = "widget_configuration.query"
         const val KEY_PROVIDER_SYMBOL = "widget_configuration.provider_symbol"
