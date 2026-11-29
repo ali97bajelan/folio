@@ -149,7 +149,7 @@ internal fun WidgetManagementScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.widget_asset_price_name),
+                    text = stringResource(R.string.widget_management_asset_price_name),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
@@ -175,7 +175,7 @@ internal fun WidgetManagementScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.widget_portfolio_name),
+                    text = stringResource(R.string.widget_management_portfolio_name),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
@@ -227,6 +227,7 @@ private fun ManagedWidgetCard(
     entry: ManagedWidgetEntry,
     onConfigure: () -> Unit,
 ) {
+    val context = LocalContext.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -240,9 +241,9 @@ private fun ManagedWidgetCard(
                     Text(
                         text = stringResource(
                             if (entry.kind == WidgetKind.ASSET_PRICE) {
-                                R.string.widget_asset_price_name
+                                R.string.widget_management_asset_price_name
                             } else {
-                                R.string.widget_portfolio_name
+                                R.string.widget_management_portfolio_name
                             },
                         ),
                         style = MaterialTheme.typography.titleMedium,
@@ -269,8 +270,16 @@ private fun ManagedWidgetCard(
                 Text(
                     text = configuration.items.joinToString(separator = " · ") { item ->
                         when (item) {
-                            is com.example.folio.data.widget.WatchItem.Market ->
-                                "${item.selection.displayName} (${item.selection.symbol})"
+                            is com.example.folio.data.widget.WatchItem.Market -> {
+                                val selection = item.selection
+                                val providerName = context.getString(providerLabel(selection.key.provider))
+                                val assetName = marketNameWithoutProvider(selection, providerName)
+                                if (assetName.equals(selection.symbol, ignoreCase = true)) {
+                                    assetName
+                                } else {
+                                    "$assetName (${selection.symbol})"
+                                }
+                            }
                             is com.example.folio.data.widget.WatchItem.Formula -> item.name
                         }
                     },

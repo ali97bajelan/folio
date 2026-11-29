@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import com.example.folio.PortfolioCodes
 import com.example.folio.R
@@ -50,6 +49,7 @@ import com.example.folio.presentation.design.FolioIconSize
 import com.example.folio.presentation.design.FolioListRow
 import com.example.folio.presentation.design.FolioMessageKind
 import com.example.folio.presentation.design.FolioPage
+import com.example.folio.presentation.design.FolioTopBar
 import com.example.folio.presentation.design.FolioPrimaryButton
 import com.example.folio.presentation.design.FolioSecondaryButton
 import com.example.folio.presentation.design.FolioSelector
@@ -92,42 +92,31 @@ internal fun WidgetConfigurationScreen(
         editingFormula -> stringResource(R.string.widget_formula_editor_title)
         addingAsset -> stringResource(R.string.widget_add_asset)
         state.kind == WidgetKind.PORTFOLIO -> stringResource(R.string.widget_configure_portfolio_title)
-        state.kind == WidgetKind.ASSET_PRICE -> stringResource(R.string.widget_configure_price_title)
+        state.kind == WidgetKind.ASSET_PRICE -> stringResource(R.string.widget_market_watch_title)
         else -> stringResource(R.string.widget_config_loading)
     }
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
+        FolioTopBar(
+            title = title,
+            onBack = when {
+                editingFormula -> onCancelFormulaEdit
+                addingAsset -> onCancelAssetEditor
+                else -> onCancel
+            },
+            backDescription = stringResource(
+                when {
+                    editingFormula -> R.string.widget_formula_cancel
+                    addingAsset -> R.string.cancel
+                    else -> R.string.back
+                },
+            ),
+        )
         FolioPage(
             title = title,
             modifier = Modifier.weight(1f),
             showHeading = false,
             contentTopSpacing = FolioSpacing.small,
         ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FolioIconAction(
-                onClick = when {
-                    editingFormula -> onCancelFormulaEdit
-                    addingAsset -> onCancelAssetEditor
-                    else -> onCancel
-                },
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(
-                    when {
-                        editingFormula -> R.string.widget_formula_cancel
-                        addingAsset -> R.string.cancel
-                        else -> R.string.back
-                    },
-                ),
-            )
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 2,
-            )
-        }
 
         when {
             state.isLoading -> FolioStateMessage(
@@ -412,17 +401,18 @@ private fun WidgetItemList(
         modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
     ) {
         itemsIndexed(items, key = { _, row -> row.draftId }) { index, row ->
+            val providerText = when (val item = row.item) {
+                is WatchItem.Market -> stringResource(providerLabel(item.selection.key.provider))
+                is WatchItem.Formula -> item.operands
+                    .map { it.key.provider }
+                    .distinct()
+                    .map { stringResource(providerLabel(it)) }
+                    .joinToString(" · ")
+            }
             val title = when (val item = row.item) {
-                is WatchItem.Market -> "${item.selection.symbol} · ${item.selection.displayName}"
+                is WatchItem.Market -> marketNameWithoutProvider(item.selection, providerText)
                 is WatchItem.Formula -> item.name
             }
-            val subtitle = when (val item = row.item) {
-                is WatchItem.Market -> stringResource(providerLabel(item.selection.key.provider))
-                is WatchItem.Formula -> stringResource(R.string.widget_formula_edit)
-            }
-            val statusText = stringResource(
-                if (row.item.isActive) R.string.widget_item_active else R.string.widget_item_inactive,
-            )
             val switchDescription = stringResource(
                 if (row.item.isActive) R.string.widget_item_deactivate else R.string.widget_item_activate,
                 title,
@@ -486,7 +476,7 @@ private fun WidgetItemList(
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "$subtitle · $statusText",
+                        text = providerText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -494,6 +484,17 @@ private fun WidgetItemList(
             }
         }
     }
+}
+
+internal fun marketNameWithoutProvider(
+    selection: MarketSelection,
+    providerName: String,
+): String {
+    val cleanName = selection.displayName
+        .replace(providerName, "", ignoreCase = true)
+        .trim()
+        .trim { character -> character.isWhitespace() || character in "·•-–—:" }
+    return cleanName.ifBlank { selection.symbol }
 }
 
 internal fun providerLabel(provider: String): Int = when (provider) {
