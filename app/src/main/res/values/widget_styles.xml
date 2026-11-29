@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Glance.AppWidget.List" parent="@android:style/Widget.ListView" tools:override="true">
+        <item name="android:fadeScrollbars">false</item>
+    </style>
+</resources>
