@@ -206,7 +206,7 @@ internal fun AssetPriceWidgetLayout(
             ) {
                 AssetPriceWidgetBody(
                     context = context,
-                    hasWatchItems = configuration?.items?.isNotEmpty() == true,
+                    hasWatchItems = configuration?.items?.any(WatchItem::isActive) == true,
                     rows = rowsWithIndividualAges,
                     loadFailed = loadFailed,
                     configureAction = configureAction,
@@ -429,9 +429,13 @@ private fun MarketFormulaQuoteRow(
     val cachedAge = displayRow.quoteAge?.let {
         context.getString(R.string.widget_market_watch_cached_age, it)
     }
-    val stateText = listOf(status.takeIf(String::isNotBlank), cachedAge)
-        .filterNotNull()
-        .joinToString(" · ")
+    val compactCachedAge = formatCompactAssetPriceQuoteAge(
+        context = context,
+        quotedAt = displayRow.quoteAt,
+        now = Instant.now(),
+    )
+    val secondaryText = status.takeIf(String::isNotBlank)
+        ?: displayRow.quoteAge.takeIf { compactCachedAge == null }
     val accessibleDescription = listOfNotNull(
         displayRow.formula.name,
         status.takeIf(String::isNotBlank),
@@ -487,17 +491,31 @@ private fun MarketFormulaQuoteRow(
                             fontWeight = FontWeight.Medium,
                         ),
                     )
-                    if (stateText.isNotBlank()) {
+                    if (secondaryText != null || compactCachedAge != null) {
                         Spacer(modifier = GlanceModifier.height(FolioWidgetTokens.Spacing.tiny))
-                        Text(
-                            text = stateText,
-                            maxLines = 1,
-                            style = TextStyle(
-                                color = if (presentation.status == null) GlanceTheme.colors.onSurfaceVariant
-                                else semanticColors.warning,
-                                fontSize = FolioWidgetTokens.Type.small,
-                            ),
-                        )
+                        Row(
+                            modifier = GlanceModifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            secondaryText?.let { text ->
+                                Text(
+                                    text = text,
+                                    modifier = GlanceModifier.defaultWeight(),
+                                    maxLines = 1,
+                                    style = TextStyle(
+                                        color = if (presentation.status == null) GlanceTheme.colors.onSurfaceVariant
+                                        else semanticColors.warning,
+                                        fontSize = FolioWidgetTokens.Type.small,
+                                    ),
+                                )
+                            }
+                            compactCachedAge?.let { text ->
+                                if (secondaryText != null) {
+                                    Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
+                                }
+                                MarketWatchStateBadge(text = text, highlighted = true)
+                            }
+                        }
                     }
                 }
                 Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
@@ -579,7 +597,9 @@ private fun buildMarketWatchDisplayRows(
     quotes: Map<MarketKey, WidgetQuote>,
     isUpdating: Boolean,
     now: Instant,
-): List<MarketWatchWidgetDisplayRow> = configuration?.items.orEmpty().map { item ->
+): List<MarketWatchWidgetDisplayRow> = configuration?.items.orEmpty()
+    .filter(WatchItem::isActive)
+    .map { item ->
     when (item) {
         is WatchItem.Market -> {
             val row = AssetPriceWidgetRow(
@@ -863,31 +883,39 @@ private fun MarketWatchProviderState(
         )
         stateText?.let { text ->
             Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
-            Box(
-                modifier = GlanceModifier
-                    .background(
-                        if (highlighted) LocalFolioWidgetSemanticColors.current.warningContainer
-                        else GlanceTheme.colors.surface,
-                    )
-                    .cornerRadius(FolioWidgetTokens.Shape.stateChip)
-                    .padding(
-                        horizontal = FolioWidgetTokens.Spacing.tiny,
-                        vertical = FolioWidgetTokens.Spacing.stateVertical,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = text,
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = if (highlighted) LocalFolioWidgetSemanticColors.current.warning
-                        else GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = FolioWidgetTokens.Type.caption,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                )
-            }
+            MarketWatchStateBadge(text = text, highlighted = highlighted)
         }
+    }
+}
+
+@Composable
+private fun MarketWatchStateBadge(
+    text: String,
+    highlighted: Boolean,
+) {
+    Box(
+        modifier = GlanceModifier
+            .background(
+                if (highlighted) LocalFolioWidgetSemanticColors.current.warningContainer
+                else GlanceTheme.colors.surface,
+            )
+            .cornerRadius(FolioWidgetTokens.Shape.stateChip)
+            .padding(
+                horizontal = FolioWidgetTokens.Spacing.tiny,
+                vertical = FolioWidgetTokens.Spacing.stateVertical,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            maxLines = 1,
+            style = TextStyle(
+                color = if (highlighted) LocalFolioWidgetSemanticColors.current.warning
+                else GlanceTheme.colors.onSurfaceVariant,
+                fontSize = FolioWidgetTokens.Type.caption,
+                fontWeight = FontWeight.Medium,
+            ),
+        )
     }
 }
 

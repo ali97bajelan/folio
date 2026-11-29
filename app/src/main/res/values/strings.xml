@@ -225,6 +225,10 @@
     <string name="widget_formula_stale">Stale</string>
     <string name="widget_formula_refresh_failed">Refresh failed · cached</string>
     <string name="widget_formula_items">Items</string>
+    <string name="widget_item_active">Active</string>
+    <string name="widget_item_inactive">Inactive</string>
+    <string name="widget_item_activate">Activate %1$s</string>
+    <string name="widget_item_deactivate">Deactivate %1$s</string>
     <string name="widget_formula_editor_title">Formula</string>
     <string name="widget_formula_add">Add formula</string>
     <string name="widget_formula_edit">Edit formula</string>

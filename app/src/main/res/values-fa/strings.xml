@@ -154,6 +154,10 @@
     <string name="widget_formula_stale">قیمت قدیمی</string>
     <string name="widget_formula_refresh_failed">تازه‌سازی ناموفق · قیمت ذخیره‌شده</string>
     <string name="widget_formula_items">موارد</string>
+    <string name="widget_item_active">فعال</string>
+    <string name="widget_item_inactive">غیرفعال</string>
+    <string name="widget_item_activate">فعال کردن %1$s</string>
+    <string name="widget_item_deactivate">غیرفعال کردن %1$s</string>
     <string name="widget_formula_editor_title">فرمول</string>
     <string name="widget_formula_add">افزودن فرمول</string>
     <string name="widget_formula_edit">ویرایش فرمول</string>

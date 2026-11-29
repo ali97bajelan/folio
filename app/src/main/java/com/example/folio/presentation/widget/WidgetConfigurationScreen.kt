@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -72,6 +72,7 @@ internal fun WidgetConfigurationScreen(
     onCancelAssetEditor: () -> Unit,
     onMoveItem: (Int, Int) -> Unit,
     onRemoveItem: (Long) -> Unit,
+    onSetItemActive: (Long, Boolean) -> Unit,
     onOpenFormulaEditor: (Int?) -> Unit,
     onFormulaNameChanged: (String) -> Unit,
     onFormulaAssetTypeChanged: (String) -> Unit,
@@ -94,12 +95,13 @@ internal fun WidgetConfigurationScreen(
         state.kind == WidgetKind.ASSET_PRICE -> stringResource(R.string.widget_configure_price_title)
         else -> stringResource(R.string.widget_config_loading)
     }
-    FolioPage(
-        title = title,
-        modifier = Modifier.imePadding(),
-        showHeading = false,
-        contentTopSpacing = FolioSpacing.small,
-    ) {
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
+        FolioPage(
+            title = title,
+            modifier = Modifier.weight(1f),
+            showHeading = false,
+            contentTopSpacing = FolioSpacing.small,
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -189,63 +191,71 @@ internal fun WidgetConfigurationScreen(
                     state = state,
                     onMoveItem = onMoveItem,
                     onRemoveItem = onRemoveItem,
+                    onSetItemActive = onSetItemActive,
                     onOpenFormulaEditor = onOpenFormulaEditor,
                     onOpenAssetEditor = onOpenAssetEditor,
                 )
             }
         }
 
-        if (state.saveError) {
-            FolioStateMessage(
-                message = stringResource(R.string.widget_config_save_error),
-                kind = FolioMessageKind.Error,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
-
-        Spacer(Modifier.height(FolioSpacing.extraSmall))
-        when {
-            editingFormula -> {
-                FolioPrimaryButton(
-                    text = stringResource(R.string.widget_formula_done),
-                    onClick = onApplyFormulaDraft,
-                    enabled = state.canApplyFormula && !state.isSaving,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FolioSecondaryButton(
-                    text = stringResource(R.string.widget_formula_cancel),
-                    onClick = onCancelFormulaEdit,
-                    enabled = !state.isSaving,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = FolioSpacing.large)
+                .padding(bottom = FolioSpacing.large),
+            verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+        ) {
+            if (state.saveError) {
+                FolioStateMessage(
+                    message = stringResource(R.string.widget_config_save_error),
+                    kind = FolioMessageKind.Error,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            addingAsset -> {
-                FolioPrimaryButton(
-                    text = stringResource(R.string.widget_add_selected_asset),
-                    onClick = onAddMarket,
-                    enabled = state.canAddMarket && !state.isSaving,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FolioSecondaryButton(
-                    text = stringResource(R.string.cancel),
-                    onClick = onCancelAssetEditor,
-                    enabled = !state.isSaving,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            else -> {
-                FolioPrimaryButton(
-                    text = stringResource(R.string.save),
-                    onClick = onSave,
-                    enabled = state.canSave,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FolioSecondaryButton(
-                    text = stringResource(R.string.cancel),
-                    onClick = onCancel,
-                    enabled = !state.isSaving,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            when {
+                editingFormula -> {
+                    FolioPrimaryButton(
+                        text = stringResource(R.string.widget_formula_done),
+                        onClick = onApplyFormulaDraft,
+                        enabled = state.canApplyFormula && !state.isSaving,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FolioSecondaryButton(
+                        text = stringResource(R.string.widget_formula_cancel),
+                        onClick = onCancelFormulaEdit,
+                        enabled = !state.isSaving,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                addingAsset -> {
+                    FolioPrimaryButton(
+                        text = stringResource(R.string.widget_add_selected_asset),
+                        onClick = onAddMarket,
+                        enabled = state.canAddMarket && !state.isSaving,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FolioSecondaryButton(
+                        text = stringResource(R.string.cancel),
+                        onClick = onCancelAssetEditor,
+                        enabled = !state.isSaving,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                else -> {
+                    FolioPrimaryButton(
+                        text = stringResource(R.string.save),
+                        onClick = onSave,
+                        enabled = state.canSave,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FolioSecondaryButton(
+                        text = stringResource(R.string.cancel),
+                        onClick = onCancel,
+                        enabled = !state.isSaving,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
@@ -294,6 +304,7 @@ private fun PriceOptions(
     state: WidgetConfigurationUiState,
     onMoveItem: (Int, Int) -> Unit,
     onRemoveItem: (Long) -> Unit,
+    onSetItemActive: (Long, Boolean) -> Unit,
     onOpenFormulaEditor: (Int?) -> Unit,
     onOpenAssetEditor: () -> Unit,
 ) {
@@ -318,6 +329,7 @@ private fun PriceOptions(
                 items = state.items,
                 onMove = onMoveItem,
                 onRemove = onRemoveItem,
+                onSetActive = onSetItemActive,
                 onEditFormula = onOpenFormulaEditor,
             )
         }
@@ -393,6 +405,7 @@ private fun WidgetItemList(
     items: List<WidgetConfigurationItemDraft>,
     onMove: (Int, Int) -> Unit,
     onRemove: (Long) -> Unit,
+    onSetActive: (Long, Boolean) -> Unit,
     onEditFormula: (Int?) -> Unit,
 ) {
     LazyColumn(
@@ -407,7 +420,16 @@ private fun WidgetItemList(
                 is WatchItem.Market -> stringResource(providerLabel(item.selection.key.provider))
                 is WatchItem.Formula -> stringResource(R.string.widget_formula_edit)
             }
+            val statusText = stringResource(
+                if (row.item.isActive) R.string.widget_item_active else R.string.widget_item_inactive,
+            )
+            val switchDescription = stringResource(
+                if (row.item.isActive) R.string.widget_item_deactivate else R.string.widget_item_activate,
+                title,
+            )
             val isFormula = row.item is WatchItem.Formula
+            val canMoveUp = index > 0 && (items[index - 1].item.isActive == row.item.isActive)
+            val canMoveDown = index < items.lastIndex && (items[index + 1].item.isActive == row.item.isActive)
             val moveUpDescription = stringResource(R.string.widget_item_move_up, title)
             val moveDownDescription = stringResource(R.string.widget_item_move_down, title)
             FolioListRow(
@@ -422,9 +444,16 @@ private fun WidgetItemList(
                 },
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(
+                            checked = row.item.isActive,
+                            onCheckedChange = { onSetActive(row.draftId, it) },
+                            modifier = Modifier.semantics {
+                                contentDescription = switchDescription
+                            },
+                        )
                         IconButton(
-                            onClick = { if (index > 0) onMove(index, index - 1) },
-                            enabled = index > 0,
+                            onClick = { if (canMoveUp) onMove(index, index - 1) },
+                            enabled = canMoveUp,
                             modifier = Modifier.semantics {
                                 contentDescription = moveUpDescription
                             },
@@ -432,8 +461,8 @@ private fun WidgetItemList(
                             Text("↑")
                         }
                         IconButton(
-                            onClick = { if (index < items.lastIndex) onMove(index, index + 1) },
-                            enabled = index < items.lastIndex,
+                            onClick = { if (canMoveDown) onMove(index, index + 1) },
+                            enabled = canMoveDown,
                             modifier = Modifier.semantics {
                                 contentDescription = moveDownDescription
                             },
@@ -450,9 +479,14 @@ private fun WidgetItemList(
                 verticalPadding = FolioSpacing.extraSmall,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall)) {
-                    Text(text = title, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = subtitle,
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (row.item.isActive) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "$subtitle · $statusText",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

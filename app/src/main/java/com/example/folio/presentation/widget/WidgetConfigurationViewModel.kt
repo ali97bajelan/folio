@@ -34,6 +34,20 @@ internal data class WidgetConfigurationItemDraft(
     val item: WatchItem,
 )
 
+private fun WatchItem.withActiveStatus(isActive: Boolean): WatchItem = when (this) {
+    is WatchItem.Market -> copy(isActive = isActive)
+    is WatchItem.Formula -> copy(isActive = isActive)
+}
+
+private fun insertInActiveGroup(
+    items: List<WidgetConfigurationItemDraft>,
+    row: WidgetConfigurationItemDraft,
+): List<WidgetConfigurationItemDraft> {
+    val activeItems = items.filter { it.item.isActive }
+    val inactiveItems = items.filterNot { it.item.isActive }
+    return if (row.item.isActive) activeItems + row + inactiveItems else activeItems + inactiveItems + row
+}
+
 internal data class WidgetFormulaEditorDraft(
     val itemIndex: Int?,
     val itemDraftId: Long,
@@ -252,12 +266,13 @@ internal class WidgetConfigurationViewModel(
         val selection = current.market?.takeIf { current.marketValidated } ?: return
         if (current.marketDuplicate) return
         val canonical = canonicalKey(selection.key)
+        val marketRow = WidgetConfigurationItemDraft(
+            draftId = current.nextDraftId,
+            item = WatchItem.Market(selection.copy(key = canonical)),
+        )
         update {
             it.copy(
-                items = it.items + WidgetConfigurationItemDraft(
-                    draftId = it.nextDraftId,
-                    item = WatchItem.Market(selection.copy(key = canonical)),
-                ),
+                items = insertInActiveGroup(it.items, marketRow),
                 nextDraftId = it.nextDraftId + 1L,
                 assetEditorOpen = false,
                 market = null,
@@ -291,6 +306,22 @@ internal class WidgetConfigurationViewModel(
         }
     }
 
+    fun setItemActive(draftId: Long, isActive: Boolean) {
+        update { current ->
+            val row = current.items.firstOrNull { it.draftId == draftId } ?: return@update current
+            if (row.item.isActive == isActive) {
+                current
+            } else {
+                val updatedRow = row.copy(item = row.item.withActiveStatus(isActive))
+                val remainingItems = current.items.filterNot { it.draftId == draftId }
+                current.copy(
+                    items = insertInActiveGroup(remainingItems, updatedRow),
+                    saveError = false,
+                )
+            }
+        }
+    }
+
     fun moveMarket(fromIndex: Int, toIndex: Int) {
         val rows = _state.value.items.mapIndexedNotNull { index, row ->
             if (row.item is WatchItem.Market) index else null
@@ -304,7 +335,8 @@ internal class WidgetConfigurationViewModel(
             if (current.kind != WidgetKind.ASSET_PRICE ||
                 fromIndex !in current.items.indices ||
                 toIndex !in current.items.indices ||
-                fromIndex == toIndex
+                fromIndex == toIndex ||
+                current.items[fromIndex].item.isActive != current.items[toIndex].item.isActive
             ) {
                 current
             } else {
@@ -419,19 +451,28 @@ internal class WidgetConfigurationViewModel(
         val current = _state.value
         val draft = current.formulaDraft ?: return
         if (!draft.canApply) return
+        val formulaIsActive = draft.itemIndex
+            ?.let { current.items.getOrNull(it)?.item?.isActive }
+            ?: true
         val formula = WatchItem.Formula(
             formulaId = draft.formulaId,
             name = draft.name.trim(),
             expression = draft.expression,
             operands = draft.operands,
+            isActive = formulaIsActive,
         )
-        val updatedItems = current.items.toMutableList()
+        var updatedItems = current.items
         if (draft.itemIndex == null) {
-            updatedItems += WidgetConfigurationItemDraft(draft.itemDraftId, formula)
+            updatedItems = insertInActiveGroup(
+                updatedItems,
+                WidgetConfigurationItemDraft(draft.itemDraftId, formula),
+            )
         } else {
             val index = draft.itemIndex
             if (index !in updatedItems.indices || updatedItems[index].draftId != draft.itemDraftId) return
-            updatedItems[index] = updatedItems[index].copy(item = formula)
+            updatedItems = updatedItems.toMutableList().apply {
+                this[index] = this[index].copy(item = formula)
+            }
         }
         previewJob?.cancel()
         previewJob = null
@@ -775,6 +816,7 @@ internal class WidgetConfigurationViewModel(
                 item.selection.symbol,
                 item.selection.assetType,
                 item.selection.selectionId.toString(),
+                item.isActive.toString(),
             ),
         )
         is WatchItem.Formula -> encodeFields(
@@ -785,6 +827,7 @@ internal class WidgetConfigurationViewModel(
                 item.name,
                 item.expression,
                 encodeSelections(item.operands),
+                item.isActive.toString(),
             ),
         )
     }
@@ -802,6 +845,7 @@ internal class WidgetConfigurationViewModel(
                         assetType = fields[6],
                         selectionId = fields[7].toLong(),
                     ),
+                    isActive = fields.getOrNull(8)?.toBooleanStrictOrNull() ?: true,
                 ),
             )
             "formula" -> WidgetConfigurationItemDraft(
@@ -811,6 +855,7 @@ internal class WidgetConfigurationViewModel(
                     name = fields[3],
                     expression = fields[4],
                     operands = decodeSelections(fields[5]),
+                    isActive = fields.getOrNull(6)?.toBooleanStrictOrNull() ?: true,
                 ),
             )
             else -> null

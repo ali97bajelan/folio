@@ -262,7 +262,18 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
-@Database(entities = [TagEntity::class, LocationEntity::class, AssetEntity::class, AssetTagCrossRef::class, TransactionEntity::class, AssetPriceEntity::class, AssetValuationEntity::class, PortfolioSnapshotEntity::class, ProviderRefreshEntity::class, WidgetConfigurationEntity::class, WidgetMarketSelectionEntity::class, WidgetFormulaItemEntity::class, WidgetFormulaOperandEntity::class, WidgetQuoteEntity::class], version = 8, exportSchema = true)
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            "ALTER TABLE widget_market_selection ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1",
+        )
+        database.execSQL(
+            "ALTER TABLE widget_formula_item ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1",
+        )
+    }
+}
+
+@Database(entities = [TagEntity::class, LocationEntity::class, AssetEntity::class, AssetTagCrossRef::class, TransactionEntity::class, AssetPriceEntity::class, AssetValuationEntity::class, PortfolioSnapshotEntity::class, ProviderRefreshEntity::class, WidgetConfigurationEntity::class, WidgetMarketSelectionEntity::class, WidgetFormulaItemEntity::class, WidgetFormulaOperandEntity::class, WidgetQuoteEntity::class], version = 9, exportSchema = true)
 @TypeConverters(DbConverters::class)
 abstract class PortfolioDatabase : RoomDatabase() {
     abstract fun dao(): PortfolioDao

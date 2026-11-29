@@ -51,6 +51,7 @@ data class WidgetMarketSelectionEntity(
     @ColumnInfo(name = "display_name") val displayName: String,
     val symbol: String,
     @ColumnInfo(name = "asset_type") val assetType: String,
+    @ColumnInfo(name = "is_active", defaultValue = "1") val isActive: Boolean = true,
 )
 
 @Entity(
@@ -72,6 +73,7 @@ data class WidgetFormulaItemEntity(
     val position: Int,
     val name: String,
     val expression: String,
+    @ColumnInfo(name = "is_active", defaultValue = "1") val isActive: Boolean = true,
 )
 
 @Entity(
@@ -269,7 +271,8 @@ interface WidgetDao {
             MarketKey(it.provider, it.providerSymbol)
         }
         val newSelections = candidate.items.mapIndexedNotNull { position, item ->
-            val market = (item as? WatchItem.Market)?.selection ?: return@mapIndexedNotNull null
+            val marketItem = item as? WatchItem.Market ?: return@mapIndexedNotNull null
+            val market = marketItem.selection
             WidgetMarketSelectionEntity(
                 selectionId = oldSelections[market.key]?.selectionId ?: 0L,
                 appWidgetId = candidate.appWidgetId,
@@ -279,6 +282,7 @@ interface WidgetDao {
                 displayName = market.displayName,
                 symbol = market.symbol,
                 assetType = market.assetType,
+                isActive = marketItem.isActive,
             )
         }
         deleteSelections(candidate.appWidgetId)
@@ -296,6 +300,7 @@ interface WidgetDao {
                 position = position,
                 name = item.name,
                 expression = item.expression,
+                isActive = item.isActive,
             )
             val formulaId = if (item.formulaId == 0L) {
                 insertFormulaItem(formulaEntity)
@@ -436,7 +441,7 @@ interface WidgetDao {
 internal fun WidgetConfigurationWithItems.toModel(): WidgetConfiguration {
     val orderedItems = buildList<Pair<Int, WatchItem>> {
         selections.forEach { selection ->
-            add(selection.position to WatchItem.Market(selection.toModel()))
+            add(selection.position to WatchItem.Market(selection.toModel(), selection.isActive))
         }
         formulas.forEach { formula ->
             add(
@@ -446,6 +451,7 @@ internal fun WidgetConfigurationWithItems.toModel(): WidgetConfiguration {
                     expression = formula.formula.expression,
                     operands = formula.operands.sortedBy(WidgetFormulaOperandEntity::slot)
                         .map(WidgetFormulaOperandEntity::toModel),
+                    isActive = formula.formula.isActive,
                 ),
             )
         }

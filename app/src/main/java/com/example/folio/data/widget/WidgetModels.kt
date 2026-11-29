@@ -23,13 +23,19 @@ data class MarketSelection(
 )
 
 sealed interface WatchItem {
-    data class Market(val selection: MarketSelection) : WatchItem
+    val isActive: Boolean
+
+    data class Market(
+        val selection: MarketSelection,
+        override val isActive: Boolean = true,
+    ) : WatchItem
 
     data class Formula(
         val formulaId: Long,
         val name: String,
         val expression: String,
         val operands: List<MarketSelection>,
+        override val isActive: Boolean = true,
     ) : WatchItem {
         init {
             require(formulaId >= 0L) { "Formula id cannot be negative." }
@@ -71,7 +77,7 @@ data class WidgetConfiguration(
 
     val quoteKeys: Set<MarketKey>
         get() = buildSet {
-            items.forEach { item ->
+            items.filter(WatchItem::isActive).forEach { item ->
                 when (item) {
                     is WatchItem.Market -> add(item.selection.key)
                     is WatchItem.Formula -> item.operands.forEach { add(it.key) }

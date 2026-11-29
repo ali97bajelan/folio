@@ -105,6 +105,7 @@ class WidgetConfigurationActivity : AppCompatActivity() {
                         onCancelAssetEditor = configurationViewModel::cancelAssetEditor,
                         onMoveItem = configurationViewModel::moveItem,
                         onRemoveItem = configurationViewModel::removeItem,
+                        onSetItemActive = configurationViewModel::setItemActive,
                         onOpenFormulaEditor = { index ->
                             configurationViewModel.openFormulaEditor(index)
                             lifecycleScope.launch {
