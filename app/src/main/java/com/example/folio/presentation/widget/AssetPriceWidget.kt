@@ -73,7 +73,7 @@ private const val ASSET_PRICE_ROW_HEIGHT_DP = 72
 private const val ASSET_PRICE_COMPACT_ROW_HEIGHT_DP = 88
 private const val ASSET_PRICE_COMPACT_ROW_HEIGHT_MIN_WIDGET_DP = 240
 private const val ASSET_PRICE_EXPANDED_ROW_MAX_HEIGHT_DP = 88
-private const val ASSET_PRICE_EXPANDED_MIN_WIDTH_DP = 360
+private const val ASSET_PRICE_EXPANDED_MIN_WIDTH_DP = 320
 private const val ASSET_PRICE_EXPANDED_MIN_HEIGHT_DP = 220
 
 internal data class AssetPriceViewport(
@@ -94,9 +94,14 @@ internal fun calculateAssetPriceViewport(
         .coerceAtLeast(rowHeight.toFloat())
     val fittingRows = (availableHeight / rowHeight).toInt().coerceAtLeast(1)
     val visibleRows = minOf(rowCount, fittingRows)
+    val visibleRowHeight = calculateAssetPriceRowHeight(
+        rowCount = visibleRows,
+        widgetHeightDp = widgetHeightDp,
+        compact = compact,
+    )
     return AssetPriceViewport(
         visibleRows = visibleRows,
-        heightDp = visibleRows * rowHeight,
+        heightDp = visibleRows * visibleRowHeight,
     )
 }
 
@@ -389,16 +394,12 @@ private fun AssetPriceWidgetBody(
     }
 
     val viewport = calculateAssetPriceViewport(rows.size, totalHeightDp, compact)
-    val rowHeightDp = if (rows.size <= viewport.visibleRows) {
-        calculateAssetPriceRowHeight(rows.size, totalHeightDp, compact)
-    } else {
-        minimumAssetPriceRowHeight(totalHeightDp, compact)
-    }
-    val listHeightDp = if (rows.size <= viewport.visibleRows) {
-        rowHeightDp * rows.size
-    } else {
-        viewport.heightDp
-    }
+    val rowHeightDp = calculateAssetPriceRowHeight(
+        rowCount = viewport.visibleRows,
+        widgetHeightDp = totalHeightDp,
+        compact = compact,
+    )
+    val listHeightDp = viewport.heightDp
 
     LazyColumn(
         modifier = modifier
