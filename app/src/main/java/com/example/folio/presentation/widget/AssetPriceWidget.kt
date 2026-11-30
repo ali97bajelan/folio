@@ -70,8 +70,11 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 
 private const val ASSET_PRICE_ROW_HEIGHT_DP = 72
+private const val ASSET_PRICE_COMPACT_ROW_HEIGHT_DP = 88
+private const val ASSET_PRICE_COMPACT_ROW_HEIGHT_MIN_WIDGET_DP = 240
 private const val ASSET_PRICE_EXPANDED_ROW_MAX_HEIGHT_DP = 88
-private const val ASSET_PRICE_WIDE_ROW_MIN_WIDTH_DP = 360
+private const val ASSET_PRICE_EXPANDED_MIN_WIDTH_DP = 360
+private const val ASSET_PRICE_EXPANDED_MIN_HEIGHT_DP = 220
 
 internal data class AssetPriceViewport(
     val visibleRows: Int,
@@ -86,29 +89,38 @@ internal fun calculateAssetPriceViewport(
     if (rowCount <= 0) return AssetPriceViewport(visibleRows = 0, heightDp = 0)
     val fixedHeaderHeight = if (compact) 68f else 72f
     val verticalInsets = if (compact) 8f else FolioWidgetTokens.Spacing.compactContentVertical.value
+    val rowHeight = minimumAssetPriceRowHeight(widgetHeightDp, compact)
     val availableHeight = (widgetHeightDp - fixedHeaderHeight - verticalInsets)
-        .coerceAtLeast(ASSET_PRICE_ROW_HEIGHT_DP.toFloat())
-    val fittingRows = (availableHeight / ASSET_PRICE_ROW_HEIGHT_DP).toInt().coerceAtLeast(1)
+        .coerceAtLeast(rowHeight.toFloat())
+    val fittingRows = (availableHeight / rowHeight).toInt().coerceAtLeast(1)
     val visibleRows = minOf(rowCount, fittingRows)
     return AssetPriceViewport(
         visibleRows = visibleRows,
-        heightDp = visibleRows * ASSET_PRICE_ROW_HEIGHT_DP,
+        heightDp = visibleRows * rowHeight,
     )
 }
+
+private fun minimumAssetPriceRowHeight(widgetHeightDp: Float, compact: Boolean): Int =
+    if (compact && widgetHeightDp >= ASSET_PRICE_COMPACT_ROW_HEIGHT_MIN_WIDGET_DP.toFloat()) {
+        ASSET_PRICE_COMPACT_ROW_HEIGHT_DP
+    } else {
+        ASSET_PRICE_ROW_HEIGHT_DP
+    }
 
 internal fun calculateAssetPriceRowHeight(
     rowCount: Int,
     widgetHeightDp: Float,
     compact: Boolean,
 ): Int {
-    if (rowCount <= 1) return ASSET_PRICE_ROW_HEIGHT_DP
+    val minimumRowHeight = minimumAssetPriceRowHeight(widgetHeightDp, compact)
+    if (rowCount <= 1) return minimumRowHeight
     val fixedHeaderHeight = if (compact) 68f else 72f
     val verticalInsets = if (compact) 8f else FolioWidgetTokens.Spacing.compactContentVertical.value
     val availableHeight = (widgetHeightDp - fixedHeaderHeight - verticalInsets)
-        .coerceAtLeast(ASSET_PRICE_ROW_HEIGHT_DP.toFloat())
+        .coerceAtLeast(minimumRowHeight.toFloat())
     return (availableHeight / rowCount)
         .toInt()
-        .coerceIn(ASSET_PRICE_ROW_HEIGHT_DP, ASSET_PRICE_EXPANDED_ROW_MAX_HEIGHT_DP)
+        .coerceIn(minimumRowHeight, ASSET_PRICE_EXPANDED_ROW_MAX_HEIGHT_DP)
 }
 
 class AssetPriceWidget : GlanceAppWidget() {
@@ -152,17 +164,19 @@ internal fun AssetPriceWidgetLayout(
     loadFailed: Boolean,
 ) {
     val size = LocalSize.current
-    val compact = !(size.width >= 280.dp && size.height >= 220.dp)
+    val compact = size.width < ASSET_PRICE_EXPANDED_MIN_WIDTH_DP.dp ||
+        size.height < ASSET_PRICE_EXPANDED_MIN_HEIGHT_DP.dp
     val language = com.example.folio.presentation.LanguagePreferences(context).current()
     val direction = if (language == com.example.folio.presentation.AppLanguage.PERSIAN) {
         LayoutDirection.Rtl
     } else {
         LayoutDirection.Ltr
     }
-    val title = context.getString(
-        if (size.width >= 320.dp) R.string.widget_market_watch_title
-        else R.string.widget_market_watch_compact_title,
-    )
+    val title = when {
+        size.width >= 320.dp -> context.getString(R.string.widget_market_watch_title)
+        size.width >= 240.dp -> context.getString(R.string.widget_market_watch_compact_title)
+        else -> ""
+    }
     val now = Instant.now()
     val displayRows = buildMarketWatchDisplayRows(
         context = context,
@@ -199,7 +213,7 @@ internal fun AssetPriceWidgetLayout(
                         context = context,
                         appWidgetId = appWidgetId,
                         title = title,
-                        subtitle = headerSubtitle.takeIf { size.width >= 360.dp },
+                        subtitle = headerSubtitle.takeIf { !compact },
                         compact = compact,
                     )
                 },
@@ -378,7 +392,7 @@ private fun AssetPriceWidgetBody(
     val rowHeightDp = if (rows.size <= viewport.visibleRows) {
         calculateAssetPriceRowHeight(rows.size, totalHeightDp, compact)
     } else {
-        ASSET_PRICE_ROW_HEIGHT_DP
+        minimumAssetPriceRowHeight(totalHeightDp, compact)
     }
     val listHeightDp = if (rows.size <= viewport.visibleRows) {
         rowHeightDp * rows.size
@@ -436,6 +450,7 @@ private fun MarketFormulaQuoteRow(
     )
     val secondaryText = status.takeIf(String::isNotBlank)
         ?: displayRow.quoteAge.takeIf { compactCachedAge == null }
+    val compactMeta = compactCachedAge ?: secondaryText
     val accessibleDescription = listOfNotNull(
         displayRow.formula.name,
         status.takeIf(String::isNotBlank),
@@ -465,42 +480,57 @@ private fun MarketFormulaQuoteRow(
             ) {
                 Box(
                     modifier = GlanceModifier
-                        .size(if (compact) 32.dp else 40.dp)
+                        .size(
+                            if (compact) FolioWidgetTokens.Size.badgeCompact
+                            else FolioWidgetTokens.Size.badgeExpanded,
+                        )
                         .background(GlanceTheme.colors.secondaryContainer)
-                        .cornerRadius(FolioWidgetTokens.Shape.actionButton),
+                        .cornerRadius(
+                            if (compact) FolioWidgetTokens.Shape.badgeCompact
+                            else FolioWidgetTokens.Shape.badgeExpanded,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = "∑",
                         style = TextStyle(
                             color = GlanceTheme.colors.onSecondaryContainer,
-                            fontSize = if (compact) FolioWidgetTokens.Type.body else FolioWidgetTokens.Type.title,
+                            fontSize = if (compact) FolioWidgetTokens.Type.titleLarge
+                            else FolioWidgetTokens.Type.badge,
                             fontWeight = FontWeight.Bold,
                         ),
                     )
                 }
                 Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
-                Column(modifier = GlanceModifier.defaultWeight()) {
-                    Text(
-                        text = displayRow.formula.name,
-                        maxLines = 1,
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurface,
-                            fontSize = if (compact) FolioWidgetTokens.Type.bodyLarge
-                            else FolioWidgetTokens.Type.titleLarge,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
-                    if (secondaryText != null || compactCachedAge != null) {
+                if (compact) {
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        Text(
+                            text = displayRow.formula.name,
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = GlanceTheme.colors.onSurface,
+                                fontSize = FolioWidgetTokens.Type.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
                         Spacer(modifier = GlanceModifier.height(FolioWidgetTokens.Spacing.tiny))
-                        Row(
-                            modifier = GlanceModifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            secondaryText?.let { text ->
+                        Text(
+                            text = value,
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = if (presentation.value == null) GlanceTheme.colors.onSurfaceVariant
+                                else GlanceTheme.colors.onSurface,
+                                fontSize = FolioWidgetTokens.Type.priceCompact,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        )
+                        compactMeta?.let { text ->
+                            Spacer(modifier = GlanceModifier.height(FolioWidgetTokens.Spacing.tiny))
+                            if (compactCachedAge != null) {
+                                MarketWatchStateBadge(text = text, highlighted = true)
+                            } else {
                                 Text(
                                     text = text,
-                                    modifier = GlanceModifier.defaultWeight(),
                                     maxLines = 1,
                                     style = TextStyle(
                                         color = if (presentation.status == null) GlanceTheme.colors.onSurfaceVariant
@@ -509,26 +539,58 @@ private fun MarketFormulaQuoteRow(
                                     ),
                                 )
                             }
-                            compactCachedAge?.let { text ->
-                                if (secondaryText != null) {
-                                    Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
+                        }
+                    }
+                } else {
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        Text(
+                            text = displayRow.formula.name,
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = GlanceTheme.colors.onSurface,
+                                fontSize = FolioWidgetTokens.Type.titleLarge,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
+                        if (secondaryText != null || compactCachedAge != null) {
+                            Spacer(modifier = GlanceModifier.height(FolioWidgetTokens.Spacing.tiny))
+                            Row(
+                                modifier = GlanceModifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                secondaryText?.let { text ->
+                                    Text(
+                                        text = text,
+                                        modifier = GlanceModifier.defaultWeight(),
+                                        maxLines = 1,
+                                        style = TextStyle(
+                                            color = if (presentation.status == null) GlanceTheme.colors.onSurfaceVariant
+                                            else semanticColors.warning,
+                                            fontSize = FolioWidgetTokens.Type.small,
+                                        ),
+                                    )
                                 }
-                                MarketWatchStateBadge(text = text, highlighted = true)
+                                compactCachedAge?.let { text ->
+                                    if (secondaryText != null) {
+                                        Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
+                                    }
+                                    MarketWatchStateBadge(text = text, highlighted = true)
+                                }
                             }
                         }
                     }
+                    Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
+                    Text(
+                        text = value,
+                        maxLines = 1,
+                        style = TextStyle(
+                            color = if (presentation.value == null) GlanceTheme.colors.onSurfaceVariant
+                            else GlanceTheme.colors.onSurface,
+                            fontSize = FolioWidgetTokens.Type.price,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
                 }
-                Spacer(modifier = GlanceModifier.width(FolioSpacing.small))
-                Text(
-                    text = value,
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = if (presentation.value == null) GlanceTheme.colors.onSurfaceVariant
-                        else GlanceTheme.colors.onSurface,
-                        fontSize = if (compact) FolioWidgetTokens.Type.priceCompact else FolioWidgetTokens.Type.price,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
             }
         }
     }
@@ -672,8 +734,7 @@ private fun AssetPriceQuoteRow(
     val isWarning = loadFailed || presentation.refreshFailed || presentation.unsupported ||
         presentation.freshness == AssetPriceQuoteFreshness.STALE
     val compactMeta = if (isWarning && status.isNotBlank()) status else provider
-    val widgetWidth = LocalSize.current.width
-    val wide = widgetWidth >= ASSET_PRICE_WIDE_ROW_MIN_WIDTH_DP.dp
+    val wide = !compact
     val accessibilityTitle = listOfNotNull(symbol, displayName).joinToString(" · ")
     val rowDescription = listOfNotNull(
         accessibilityTitle,
