@@ -1,13 +1,11 @@
 package com.example.folio.presentation.widget
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.IconButton
@@ -99,16 +97,13 @@ internal fun MarketFormulaEditor(
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
-        ) {
-            FormulaTokenButton("+", "+", onInsertText)
-            FormulaTokenButton("−", "-", onInsertText)
-            FormulaTokenButton("×", "*", onInsertText)
-            FormulaTokenButton("÷", "/", onInsertText)
-            FormulaTokenButton("(", "(", onInsertText)
-            FormulaTokenButton(")", ")", onInsertText)
+        Row(modifier = Modifier.fillMaxWidth()) {
+            FormulaTokenButton("+", "+", onInsertText, Modifier.weight(1f))
+            FormulaTokenButton("−", "-", onInsertText, Modifier.weight(1f))
+            FormulaTokenButton("×", "*", onInsertText, Modifier.weight(1f))
+            FormulaTokenButton("÷", "/", onInsertText, Modifier.weight(1f))
+            FormulaTokenButton("(", "(", onInsertText, Modifier.weight(1f))
+            FormulaTokenButton(")", ")", onInsertText, Modifier.weight(1f))
         }
 
         Text(
@@ -177,8 +172,12 @@ private fun FormulaTokenButton(
     label: String,
     token: String,
     onInsertText: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    TextButton(onClick = { onInsertText(token) }) {
+    TextButton(
+        onClick = { onInsertText(token) },
+        modifier = modifier,
+    ) {
         Text(label, style = MaterialTheme.typography.titleMedium)
     }
 }
