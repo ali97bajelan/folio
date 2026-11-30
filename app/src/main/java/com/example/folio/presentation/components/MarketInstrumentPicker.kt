@@ -187,6 +187,7 @@ internal fun ProviderDropdown(
 ) {
     val providers = listOf(
         PortfolioCodes.NOBITEX,
+        PortfolioCodes.WALLEX,
         PortfolioCodes.ABANTETHER,
         PortfolioCodes.TSETMC,
         PortfolioCodes.RAHAVARD,
@@ -227,6 +228,7 @@ internal fun MarketProviderIdentifierField(
 
 private fun providerLabel(provider: String): String = when (provider) {
     PortfolioCodes.NOBITEX -> "Nobitex"
+    PortfolioCodes.WALLEX -> "Wallex"
     PortfolioCodes.ABANTETHER -> "Aban Tether"
     PortfolioCodes.TSETMC -> "TSETMC"
     PortfolioCodes.RAHAVARD -> "Rahavard"

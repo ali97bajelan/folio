@@ -1148,6 +1148,7 @@ private fun assetPriceProviderLabel(context: Context, provider: String): String 
     context.getString(
         when (provider) {
             PortfolioCodes.NOBITEX -> R.string.widget_asset_price_provider_nobitex
+            PortfolioCodes.WALLEX -> R.string.widget_asset_price_provider_wallex
             PortfolioCodes.ABANTETHER -> R.string.widget_asset_price_provider_abantether
             PortfolioCodes.TSETMC -> R.string.widget_asset_price_provider_tsetmc
             PortfolioCodes.RAHAVARD -> R.string.widget_asset_price_provider_rahavard

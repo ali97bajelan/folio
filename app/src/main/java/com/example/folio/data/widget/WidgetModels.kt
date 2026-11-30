@@ -126,6 +126,7 @@ data class WidgetPortfolioSnapshot(
 
 private val supportedMarketProviders = setOf(
     PortfolioCodes.NOBITEX,
+    PortfolioCodes.WALLEX,
     PortfolioCodes.ABANTETHER,
     PortfolioCodes.TSETMC,
     PortfolioCodes.RAHAVARD,

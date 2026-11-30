@@ -63,6 +63,9 @@ class MarketQuoteClient internal constructor(
                 MarketKey(normalizedProvider, "${base.uppercase()}-${quote.uppercase()}")
             }
 
+            PortfolioCodes.WALLEX ->
+                MarketKey(normalizedProvider, ProviderParsers.wallexMarketSymbol(symbol))
+
             PortfolioCodes.ABANTETHER -> {
                 if (symbol.isBlank()) throw PricingException.Unsupported("Aban Tether requires a market symbol.")
                 MarketKey(normalizedProvider, symbol.uppercase())
@@ -90,7 +93,7 @@ class MarketQuoteClient internal constructor(
         return fetchAll(setOf(canonical)).getValue(canonical).getOrThrow()
     }
 
-    /** Fetches every key independently while sharing Aban Tether's catalogue request. */
+    /** Fetches keys independently, sharing full-market catalogues when providers return them. */
     suspend fun fetchAll(keys: Set<MarketKey>): Map<MarketKey, Result<PriceResult>> =
         withContext(Dispatchers.IO) { fetchAllOnIo(keys) }
 
@@ -125,7 +128,25 @@ class MarketQuoteClient internal constructor(
             }
         }
 
-        val otherKeys = canonicalKeys.filterNot { it.provider == PortfolioCodes.ABANTETHER }
+        val wallexKeys = canonicalKeys.filter { it.provider == PortfolioCodes.WALLEX }
+        if (wallexKeys.isNotEmpty()) {
+            val catalogue = capture {
+                ProviderParsers.wallexCatalogue(loadBody(PortfolioCodes.WALLEX, WALLEX_MARKETS_URL))
+            }
+            wallexKeys.forEach { key ->
+                results[key] = if (catalogue.isSuccess) {
+                    capture {
+                        ProviderParsers.wallex(key.providerSymbol, requireNotNull(catalogue.getOrNull()))
+                    }
+                } else {
+                    Result.failure(requireNotNull(catalogue.exceptionOrNull()))
+                }
+            }
+        }
+
+        val otherKeys = canonicalKeys.filterNot {
+            it.provider == PortfolioCodes.ABANTETHER || it.provider == PortfolioCodes.WALLEX
+        }
         otherKeys.forEach { key ->
             results[key] = capture { fetchOne(key) }
         }
@@ -138,6 +159,7 @@ class MarketQuoteClient internal constructor(
                 val (base, quote) = ProviderParsers.marketParts(key.providerSymbol)
                 "https://apiv2.nobitex.ir/market/stats?srcCurrency=$base&dstCurrency=$quote"
             }
+            PortfolioCodes.WALLEX -> WALLEX_MARKETS_URL
             PortfolioCodes.TSETMC ->
                 "https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceInfo/${key.providerSymbol}"
             PortfolioCodes.RAHAVARD ->
@@ -147,6 +169,10 @@ class MarketQuoteClient internal constructor(
         val body = loadBody(key.provider, url)
         return when (key.provider) {
             PortfolioCodes.NOBITEX -> ProviderParsers.nobitex(key.providerSymbol, body)
+            PortfolioCodes.WALLEX -> ProviderParsers.wallex(
+                key.providerSymbol,
+                ProviderParsers.wallexCatalogue(body),
+            )
             PortfolioCodes.TSETMC -> ProviderParsers.tsetmc(key.providerSymbol, body)
             PortfolioCodes.RAHAVARD -> ProviderParsers.rahavard(key.providerSymbol, body)
             else -> throw PricingException.Unsupported("Unsupported price provider: ${key.provider}")
@@ -163,5 +189,6 @@ class MarketQuoteClient internal constructor(
 
     companion object {
         private const val ABAN_CATALOGUE_URL = "https://api.abantether.com/api/v2/manager/coins"
+        private const val WALLEX_MARKETS_URL = "https://api.wallex.ir/v1/markets"
     }
 }

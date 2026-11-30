@@ -560,6 +560,7 @@ internal fun marketNameWithoutProvider(
 
 internal fun providerLabel(provider: String): Int = when (provider) {
     PortfolioCodes.NOBITEX -> R.string.widget_asset_price_provider_nobitex
+    PortfolioCodes.WALLEX -> R.string.widget_asset_price_provider_wallex
     PortfolioCodes.ABANTETHER -> R.string.widget_asset_price_provider_abantether
     PortfolioCodes.TSETMC -> R.string.widget_asset_price_provider_tsetmc
     PortfolioCodes.RAHAVARD -> R.string.widget_asset_price_provider_rahavard
@@ -692,6 +693,7 @@ private fun ReorderableMarketList(
                         text = stringResource(
                             when (selected.key.provider) {
                                 PortfolioCodes.NOBITEX -> R.string.widget_asset_price_provider_nobitex
+                                PortfolioCodes.WALLEX -> R.string.widget_asset_price_provider_wallex
                                 PortfolioCodes.ABANTETHER -> R.string.widget_asset_price_provider_abantether
                                 PortfolioCodes.TSETMC -> R.string.widget_asset_price_provider_tsetmc
                                 PortfolioCodes.RAHAVARD -> R.string.widget_asset_price_provider_rahavard

@@ -4,6 +4,7 @@ package com.example.folio
 object PortfolioCodes {
     const val NOBITEX = "NOBITEX"
     const val ABANTETHER = "ABANTETHER"
+    const val WALLEX = "WALLEX"
     const val TSETMC = "TSETMC"
     const val RAHAVARD = "RAHAVARD"
 

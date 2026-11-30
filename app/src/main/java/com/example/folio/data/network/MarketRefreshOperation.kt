@@ -457,6 +457,7 @@ class MarketRefreshOperation(
     companion object {
         private val PROVIDERS = listOf(
             PortfolioCodes.NOBITEX,
+            PortfolioCodes.WALLEX,
             PortfolioCodes.ABANTETHER,
             PortfolioCodes.TSETMC,
             PortfolioCodes.RAHAVARD,

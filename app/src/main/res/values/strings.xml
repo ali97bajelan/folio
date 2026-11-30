@@ -273,6 +273,7 @@
     <string name="widget_asset_price_load_error">Saved market data is unavailable.</string>
     <string name="widget_asset_price_instrument">%1$s · %2$s</string>
     <string name="widget_asset_price_provider_nobitex">Nobitex</string>
+    <string name="widget_asset_price_provider_wallex">Wallex</string>
     <string name="widget_asset_price_provider_abantether">Aban Tether</string>
     <string name="widget_asset_price_provider_tsetmc">TSETMC</string>
     <string name="widget_asset_price_provider_rahavard">Rahavard</string>

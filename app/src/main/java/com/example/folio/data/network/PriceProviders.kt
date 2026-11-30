@@ -77,6 +77,53 @@ object ProviderParsers {
         return PriceResult(buy.add(sell).divide(BigDecimal("2")), PortfolioCodes.IRT, PortfolioCodes.ABANTETHER, symbol.uppercase())
     }
 
+    internal fun wallexCatalogue(body: String): Map<String, JSONObject> {
+        val symbols = JSONObject(body).optJSONObject("result")?.optJSONObject("symbols")
+            ?: throw PricingException.Invalid("Wallex returned an unexpected market response.")
+        return buildMap {
+            for (symbol in symbols.keys()) {
+                symbols.optJSONObject(symbol)?.let { putIfAbsent(symbol.uppercase(), it) }
+            }
+        }
+    }
+
+    internal fun wallex(symbol: String, catalogue: Map<String, JSONObject>): PriceResult {
+        val normalizedSymbol = wallexMarketSymbol(symbol)
+        val market = catalogue[normalizedSymbol]
+            ?: throw PricingException.Unsupported("No Wallex market exists for $normalizedSymbol.")
+        val stats = market.optJSONObject("stats")
+            ?: throw PricingException.Invalid("Wallex returned an unexpected market response.")
+        val price = validPrice(stats.optString("lastPrice"), "Wallex")
+        val quote = market.optString("quoteAsset")
+            .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+            ?.uppercase()
+            ?: throw PricingException.Invalid("Wallex returned an invalid quote currency.")
+        return PriceResult(
+            price = price,
+            currency = if (quote == "TMN" || quote == "IRT") PortfolioCodes.IRT else quote,
+            provider = PortfolioCodes.WALLEX,
+            providerSymbol = normalizedSymbol,
+            changePercent = stats.optString("24h_ch").toBigDecimalOrNull(),
+        )
+    }
+
+    fun wallexMarketSymbol(symbol: String): String {
+        val normalized = symbol.trim().uppercase()
+            .replace("-", "")
+            .replace("_", "")
+            .replace("/", "")
+        if (normalized.isBlank() || !normalized.all(Char::isLetterOrDigit)) {
+            throw PricingException.Unsupported("Use a Wallex market symbol such as BTCUSDT or BTCTMN.")
+        }
+        val quote = listOf("USDT", "TMN", "IRT").firstOrNull(normalized::endsWith)
+            ?: throw PricingException.Unsupported("Use a Wallex market symbol such as BTCUSDT or BTCTMN.")
+        val base = normalized.removeSuffix(quote)
+        if (base.isBlank()) {
+            throw PricingException.Unsupported("Use a Wallex market symbol such as BTCUSDT or BTCTMN.")
+        }
+        return base + if (quote == "IRT") "TMN" else quote
+    }
+
     fun rahavard(symbol: String, body: String): PriceResult {
         requireNumericId(symbol, "Rahavard requires a numeric entity ID.")
         val data = JSONObject(body).optJSONObject("data")

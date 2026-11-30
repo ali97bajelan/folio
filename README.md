@@ -27,6 +27,7 @@ Market-priced assets can be searched and refreshed from public provider endpoint
 | Provider | Typical use |
 | --- | --- |
 | Nobitex | Crypto markets and the USDT/IRT conversion rate |
+| Wallex | Crypto markets quoted in USDT or toman |
 | Aban Tether | Crypto assets quoted in IRT |
 | TSETMC | Iranian equities |
 | Rahavard | Precious metals and supported market listings |
@@ -38,7 +39,7 @@ Opening the app or choosing Refresh in the dashboard requests a best-effort one-
 Folio provides two independently configured home-screen widgets:
 
 - The portfolio widget shows a local portfolio total and allocation by asset type. Its hide-total control masks monetary values for that widget while keeping allocation labels and percentages visible.
-- The favorite-price widget shows one market selected from Nobitex, Aban Tether, TSETMC, or Rahavard. A favorite can be any identifier supported by those providers, including a market that is not in the portfolio. Selecting one does not create or change a portfolio asset or transaction.
+- The favorite-price widget shows one market selected from Nobitex, Wallex, Aban Tether, TSETMC, or Rahavard. A favorite can be any identifier supported by those providers, including a market that is not in the portfolio. Selecting one does not create or change a portfolio asset or transaction.
 
 Widget settings and quote caches are stored on the device. Prices use the provider's quoted currency; IRT quotes are displayed in toman using Folio's existing unit handling. Without a network connection, a widget keeps its last successful quote and quote time and marks it stale or refresh-failed when applicable. Before any successful quote is cached, it shows an unavailable state instead of zero. Use the widget's Configure action to change its selection and Refresh action to request an immediate update.
 

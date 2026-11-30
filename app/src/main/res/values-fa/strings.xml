@@ -202,6 +202,7 @@
     <string name="widget_asset_price_load_error">دادهٔ ذخیره‌شدهٔ بازار در دسترس نیست.</string>
     <string name="widget_asset_price_instrument">%1$s · %2$s</string>
     <string name="widget_asset_price_provider_nobitex">نوبیتکس</string>
+    <string name="widget_asset_price_provider_wallex">والکس</string>
     <string name="widget_asset_price_provider_abantether">آبان تتر</string>
     <string name="widget_asset_price_provider_tsetmc">TSETMC</string>
     <string name="widget_asset_price_provider_rahavard">ره‌آورد</string>

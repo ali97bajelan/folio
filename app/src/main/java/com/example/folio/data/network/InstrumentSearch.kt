@@ -24,6 +24,16 @@ object InstrumentSearch {
     private const val MAX_RESULTS = 12
     private const val USER_AGENT = "Mozilla/5.0 (Android; Folio)"
     private const val NOBITEX_CACHE_CONTROL = "no-store, no-cache, must-revalidate, proxy-revalidate"
+    private const val WALLEX_MARKETS_URL = "https://api.wallex.ir/v1/markets"
+    private const val WALLEX_CATALOGUE_CACHE_TTL_NANOS = 60_000_000_000L
+
+    private data class CachedWallexCatalogue(
+        val fetchedAtNanos: Long,
+        val markets: Map<String, JSONObject>,
+    )
+
+    @Volatile
+    private var cachedWallexCatalogue: CachedWallexCatalogue? = null
 
     /** Common Persian and English names accepted by Nobitex's symbol-only API. */
     private val nobitexAliases = mapOf(
@@ -60,6 +70,7 @@ object InstrumentSearch {
         when (provider.uppercase()) {
             PortfolioCodes.NOBITEX -> searchNobitex(term)
             PortfolioCodes.ABANTETHER -> searchAbanTether(term)
+            PortfolioCodes.WALLEX -> searchWallex(term)
             PortfolioCodes.TSETMC -> searchTsetmc(term)
             PortfolioCodes.RAHAVARD -> searchRahavard(term, assetType)
             else -> emptyList()
@@ -156,6 +167,62 @@ object InstrumentSearch {
             meta = "Nobitex market",
         )
     }
+
+    private suspend fun searchWallex(query: String): List<Instrument> {
+        val catalogue = loadWallexCatalogue()
+        val normalizedQuery = normalizeWallexQuery(query)
+        val alias = nobitexAliases[normalizedQuery]?.uppercase()
+        val pairQuery = runCatching { ProviderParsers.wallexMarketSymbol(query).lowercase() }.getOrNull()
+        return catalogue.mapNotNull { (marketSymbol, market) ->
+            val base = market.optString("baseAsset")
+                .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                ?.uppercase() ?: return@mapNotNull null
+            val quote = market.optString("quoteAsset")
+                .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                ?.uppercase() ?: return@mapNotNull null
+
+            val displayQuote = if (quote == "TMN") PortfolioCodes.IRT else quote
+            val searchableFields = listOf(
+                marketSymbol,
+                base,
+                quote,
+                market.optString("faName"),
+                market.optString("faBaseAsset"),
+                market.optString("faQuoteAsset"),
+            )
+            if (searchableFields.none { normalizeWallexQuery(it).contains(normalizedQuery) } &&
+                (alias == null || alias != base) &&
+                (pairQuery == null || !marketSymbol.lowercase().contains(pairQuery))
+            ) {
+                return@mapNotNull null
+            }
+
+            Instrument(
+                providerSymbol = marketSymbol,
+                assetSymbol = base,
+                symbol = base,
+                name = "$base / $displayQuote",
+                meta = "Wallex market",
+            )
+        }.take(MAX_RESULTS)
+    }
+
+    private suspend fun loadWallexCatalogue(): Map<String, JSONObject> {
+        val now = System.nanoTime()
+        cachedWallexCatalogue?.let { cached ->
+            if (now - cached.fetchedAtNanos < WALLEX_CATALOGUE_CACHE_TTL_NANOS) return cached.markets
+        }
+        val markets = ProviderParsers.wallexCatalogue(requestBody(WALLEX_MARKETS_URL))
+        cachedWallexCatalogue = CachedWallexCatalogue(System.nanoTime(), markets)
+        return markets
+    }
+
+    private fun normalizeWallexQuery(value: String): String = Normalizer
+        .normalize(value, Normalizer.Form.NFKC)
+        .lowercase()
+        .replace('ي', 'ی')
+        .replace('ك', 'ک')
+        .filterNot(Char::isWhitespace)
 
     private suspend fun searchAbanTether(query: String): List<Instrument> {
         val needle = query.lowercase()
