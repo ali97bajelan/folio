@@ -27,7 +27,6 @@ import com.example.folio.presentation.LanguagePreferences
 import com.example.folio.presentation.ThemePreferences
 import com.example.folio.presentation.design.FolioTheme
 import kotlinx.coroutines.CancellationException
-import com.example.folio.presentation.widget.WidgetRefreshScheduler
 import com.example.folio.presentation.widget.WidgetUpdateCoordinator
 import kotlinx.coroutines.launch
 
@@ -142,10 +141,16 @@ class WidgetConfigurationActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                val existing = app.widgetRepository.configuration(appWidgetId)
-                if (existing != null && existing.kind != kind) {
+                WidgetRefreshScheduler.reconcileBeforeConfiguration(applicationContext)
+                val configured = app.widgetRepository.configuration(appWidgetId)
+                if (configured != null && configured.kind != kind) {
                     finish()
                     return@launch
+                }
+                val existing = configured ?: if (kind == WidgetKind.ASSET_PRICE) {
+                    app.widgetRepository.latestReusableAssetPriceConfiguration()
+                } else {
+                    null
                 }
                 configurationViewModel.initialize(appWidgetId, kind, existing)
                 if (configurationViewModel.state.value.formulaDraft != null) {

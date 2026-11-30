@@ -23,6 +23,7 @@ data class WidgetConfigurationEntity(
     val currency: String,
     @ColumnInfo(name = "hide_total") val hideTotal: Boolean,
     val revision: Long,
+    @ColumnInfo(name = "retained_at") val retainedAt: Long? = null,
 )
 
 @Entity(
@@ -168,6 +169,24 @@ interface WidgetDao {
             )
         }
 
+    @Transaction
+    suspend fun installedConfigurations(): List<WidgetConfigurationWithItems> =
+        configurations().filter { it.configuration.retainedAt == null }
+
+    @Transaction
+    suspend fun retainedConfigurations(): List<WidgetConfigurationWithItems> =
+        configurations().filter { it.configuration.retainedAt != null }
+
+    @Transaction
+    suspend fun latestRetainedAssetPriceConfiguration(): WidgetConfigurationWithItems? =
+        retainedConfigurations()
+            .filter { it.configuration.kind == WidgetKind.ASSET_PRICE.name }
+            .maxWithOrNull(
+                compareBy<WidgetConfigurationWithItems> {
+                    it.configuration.retainedAt ?: Long.MIN_VALUE
+                }.thenBy { it.configuration.appWidgetId },
+            )
+
     @Query("SELECT app_widget_id FROM widget_formula_item WHERE formula_id = :formulaId")
     suspend fun formulaOwner(formulaId: Long): Int?
 
@@ -260,6 +279,7 @@ interface WidgetDao {
             currency = candidate.currency,
             hideTotal = candidate.hideTotal,
             revision = Math.addExact(currentConfiguration?.revision ?: 0L, 1L),
+            retainedAt = candidate.retainedAt,
         )
         if (currentConfiguration == null) {
             insertConfiguration(savedConfiguration)
@@ -363,6 +383,44 @@ interface WidgetDao {
     }
 
     @Transaction
+    suspend fun retainDeletedWidgets(appWidgetIds: Set<Int>, retainedAt: Long) {
+        if (appWidgetIds.isEmpty()) return
+        for (appWidgetId in appWidgetIds) {
+            val current = configuration(appWidgetId)?.toModel() ?: continue
+            if (current.kind == WidgetKind.ASSET_PRICE) {
+                val inactiveItems = current.items.map { item ->
+                    when (item) {
+                        is WatchItem.Market -> item.copy(isActive = false)
+                        is WatchItem.Formula -> item.copy(isActive = false)
+                    }
+                }
+                if (current.retainedAt == null || current.items.any(WatchItem::isActive)) {
+                    saveConfiguration(
+                        current.copy(
+                            items = inactiveItems,
+                            retainedAt = current.retainedAt ?: retainedAt,
+                        ),
+                    )
+                }
+            } else {
+                deleteConfigurations(setOf(appWidgetId))
+            }
+        }
+        deleteUnreferencedQuotes()
+    }
+
+    @Transaction
+    suspend fun restoreRetainedWidgets(appWidgetIds: Set<Int>) {
+        if (appWidgetIds.isEmpty()) return
+        for (appWidgetId in appWidgetIds) {
+            val current = configuration(appWidgetId)?.toModel() ?: continue
+            if (current.kind == WidgetKind.ASSET_PRICE && current.retainedAt != null) {
+                saveConfiguration(current.copy(retainedAt = null))
+            }
+        }
+    }
+
+    @Transaction
     suspend fun storeQuote(incoming: WidgetQuoteEntity) {
         val previous = quote(incoming.provider, incoming.providerSymbol)?.toModel()
         val updated = mergeWidgetQuote(previous, incoming.toModel()) ?: return
@@ -402,7 +460,8 @@ interface WidgetDao {
             "Widget ids must be positive."
         }
 
-        val existingIds = configurations().mapTo(mutableSetOf()) { it.configuration.appWidgetId }
+        val existingConfigurations = configurationEntities().associateBy(WidgetConfigurationEntity::appWidgetId)
+        val existingIds = existingConfigurations.keys
         val mappings = oldToNew.filter { (oldId, newId) ->
             oldId in existingIds && oldId != newId
         }
@@ -412,13 +471,17 @@ interface WidgetDao {
             "Restored widget ids must be unique."
         }
         val destinationsOccupiedByUnmappedRows = mappings.values.toSet() intersect (existingIds - mappings.keys)
-        require(destinationsOccupiedByUnmappedRows.isEmpty()) {
+        val retainedDestinations = destinationsOccupiedByUnmappedRows
+            .filterTo(mutableSetOf()) { existingConfigurations[it]?.retainedAt != null }
+        val occupiedByInstalledConfigurations = destinationsOccupiedByUnmappedRows - retainedDestinations
+        require(occupiedByInstalledConfigurations.isEmpty()) {
             "A restored widget id is already assigned to an unrelated configuration."
         }
 
+        val idsToMoveAside = mappings.keys + retainedDestinations
         val reservedIds = existingIds + mappings.values
         var nextTemporaryId = -1
-        val temporaryIds = mappings.keys.associateWith {
+        val temporaryIds = idsToMoveAside.associateWith {
             while (nextTemporaryId in reservedIds) nextTemporaryId--
             check(nextTemporaryId < 0) { "Unable to allocate a temporary widget id." }
             nextTemporaryId--
@@ -435,6 +498,7 @@ interface WidgetDao {
                 "Widget configuration disappeared during ID remapping."
             }
         }
+        // Retained presets that occupied restored IDs remain stored under their unused negative IDs.
     }
 }
 
@@ -464,6 +528,7 @@ internal fun WidgetConfigurationWithItems.toModel(): WidgetConfiguration {
         hideTotal = configuration.hideTotal,
         items = orderedItems,
         revision = configuration.revision,
+        retainedAt = configuration.retainedAt,
     )
 }
 

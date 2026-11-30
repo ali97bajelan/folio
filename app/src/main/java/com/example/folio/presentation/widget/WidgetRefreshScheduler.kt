@@ -34,16 +34,55 @@ object WidgetRefreshScheduler {
         val appContext = context.applicationContext
         val app = appContext as? FolioApplication ?: return
         val installedKinds = installedWidgetKinds(appContext)
-        val savedConfigurations = app.widgetRepository.configurations()
-        val staleOrMismatchedIds = savedConfigurations
-            .filter { configuration -> installedKinds[configuration.appWidgetId] != configuration.kind }
-            .mapTo(mutableSetOf()) { it.appWidgetId }
-        if (staleOrMismatchedIds.isNotEmpty()) {
-            app.widgetRepository.remove(staleOrMismatchedIds)
-        }
+        reconcileConfigurations(app, installedKinds)
 
         updatePeriodicSchedule(appContext, installedKinds.keys)
         WidgetUpdateCoordinator.invalidateAll(appContext)
+    }
+
+    /** Resolve pending removals and reused IDs before loading a widget's configuration draft. */
+    suspend fun reconcileBeforeConfiguration(context: Context) {
+        val appContext = context.applicationContext
+        val app = appContext as? FolioApplication ?: return
+        reconcileConfigurations(app, installedWidgetKinds(appContext))
+    }
+
+    private suspend fun reconcileConfigurations(
+        app: FolioApplication,
+        installedKinds: Map<Int, WidgetKind>,
+    ) {
+        val savedConfigurations = app.widgetRepository.configurations()
+        val staleConfigurations = savedConfigurations.filter { configuration ->
+            installedKinds[configuration.appWidgetId] != configuration.kind
+        }
+        val noLongerInstalledIds = staleConfigurations
+            .filter { installedKinds[it.appWidgetId] == null }
+            .mapTo(mutableSetOf()) { it.appWidgetId }
+        if (noLongerInstalledIds.isNotEmpty()) {
+            app.widgetRepository.retainDeletedWidgets(noLongerInstalledIds)
+        }
+
+        val mismatchedIds = staleConfigurations
+            .filter { installedKinds[it.appWidgetId] != null }
+            .mapTo(mutableSetOf()) { it.appWidgetId }
+        if (mismatchedIds.isNotEmpty()) {
+            app.widgetRepository.remove(mismatchedIds)
+        }
+
+        val retainedConfigurations = app.widgetRepository.retainedConfigurations()
+        val restoredIds = retainedConfigurations
+            .filter { installedKinds[it.appWidgetId] == it.kind }
+            .mapTo(mutableSetOf()) { it.appWidgetId }
+        if (restoredIds.isNotEmpty()) {
+            app.widgetRepository.restoreRetainedWidgets(restoredIds)
+        }
+
+        val retainedMismatches = retainedConfigurations
+            .filter { installedKinds[it.appWidgetId] != null && installedKinds[it.appWidgetId] != it.kind }
+            .mapTo(mutableSetOf()) { it.appWidgetId }
+        if (retainedMismatches.isNotEmpty()) {
+            app.widgetRepository.remove(retainedMismatches)
+        }
     }
 
     /** Schedule/cancel periodic work and refresh UI without pruning saved configuration rows. */
@@ -129,7 +168,7 @@ class WidgetLifecycleWorker(
             when (action) {
                 WidgetLifecycleAction.DELETE -> {
                     val ids = inputData.getIntArray(KEY_WIDGET_IDS)?.toSet() ?: emptySet()
-                    app.widgetRepository.remove(ids)
+                    app.widgetRepository.retainDeletedWidgets(ids)
                 }
                 WidgetLifecycleAction.RESTORE -> {
                     val oldIds = inputData.getIntArray(KEY_OLD_WIDGET_IDS) ?: intArrayOf()

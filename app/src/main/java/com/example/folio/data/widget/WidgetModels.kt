@@ -53,6 +53,7 @@ data class WidgetConfiguration(
     val hideTotal: Boolean,
     val items: List<WatchItem>,
     val revision: Long,
+    val retainedAt: Long? = null,
 ) {
     constructor(
         appWidgetId: Int,

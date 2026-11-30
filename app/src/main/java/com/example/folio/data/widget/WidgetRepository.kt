@@ -7,7 +7,13 @@ class WidgetRepository(
         dao.configuration(appWidgetId)?.toModel()
 
     suspend fun configurations(): List<WidgetConfiguration> =
-        dao.configurations().map(WidgetConfigurationWithItems::toModel)
+        dao.installedConfigurations().map(WidgetConfigurationWithItems::toModel)
+
+    suspend fun retainedConfigurations(): List<WidgetConfiguration> =
+        dao.retainedConfigurations().map(WidgetConfigurationWithItems::toModel)
+
+    suspend fun latestReusableAssetPriceConfiguration(): WidgetConfiguration? =
+        dao.latestRetainedAssetPriceConfiguration()?.toModel()
 
     suspend fun marketWatchSnapshot(appWidgetId: Int): MarketWatchSnapshot? =
         dao.marketWatchSnapshot(appWidgetId)
@@ -23,6 +29,16 @@ class WidgetRepository(
     suspend fun remove(appWidgetIds: Set<Int>) {
         require(appWidgetIds.all { it > 0 }) { "Widget ids must be positive." }
         dao.removeConfigurationsAndPrune(appWidgetIds)
+    }
+
+    suspend fun retainDeletedWidgets(appWidgetIds: Set<Int>) {
+        require(appWidgetIds.all { it > 0 }) { "Widget ids must be positive." }
+        dao.retainDeletedWidgets(appWidgetIds, System.currentTimeMillis())
+    }
+
+    suspend fun restoreRetainedWidgets(appWidgetIds: Set<Int>) {
+        require(appWidgetIds.all { it > 0 }) { "Widget ids must be positive." }
+        dao.restoreRetainedWidgets(appWidgetIds)
     }
 
     suspend fun remapIds(oldToNew: Map<Int, Int>) {

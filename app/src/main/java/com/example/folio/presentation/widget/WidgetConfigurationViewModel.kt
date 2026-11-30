@@ -138,9 +138,15 @@ internal class WidgetConfigurationViewModel(
             return
         }
 
-        val saved = existing?.takeIf { it.appWidgetId == appWidgetId && it.kind == kind }
+        val saved = existing?.takeIf { it.kind == kind }
+        val isClonedConfiguration = saved != null && saved.appWidgetId != appWidgetId
         val draftItems = saved?.items.orEmpty().mapIndexed { index, item ->
-            WidgetConfigurationItemDraft(draftId = index + 1L, item = item)
+            val draftItem = if (isClonedConfiguration && item is WatchItem.Formula) {
+                item.copy(formulaId = 0L)
+            } else {
+                item
+            }
+            WidgetConfigurationItemDraft(draftId = index + 1L, item = draftItem)
         }
         setState(
             WidgetConfigurationUiState(
