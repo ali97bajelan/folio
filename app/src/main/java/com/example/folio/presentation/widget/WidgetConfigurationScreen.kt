@@ -1,11 +1,14 @@
 package com.example.folio.presentation.widget
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
@@ -26,11 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
@@ -55,6 +61,7 @@ import com.example.folio.presentation.design.FolioSecondaryButton
 import com.example.folio.presentation.design.FolioSelector
 import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioSpacing
+import com.example.folio.presentation.design.FolioShapeTokens
 import com.example.folio.presentation.design.isolateFinancialText
 
 @Composable
@@ -399,6 +406,7 @@ private fun WidgetItemList(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+        verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
     ) {
         itemsIndexed(items, key = { _, row -> row.draftId }) { index, row ->
             val providerText = when (val item = row.item) {
@@ -422,67 +430,120 @@ private fun WidgetItemList(
             val canMoveDown = index < items.lastIndex && (items[index + 1].item.isActive == row.item.isActive)
             val moveUpDescription = stringResource(R.string.widget_item_move_up, title)
             val moveDownDescription = stringResource(R.string.widget_item_move_down, title)
-            FolioListRow(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = if (isFormula) ({ onEditFormula(index) }) else null,
-                leading = {
-                    Text(
-                        text = if (isFormula) "ƒx" else "•",
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                },
-                trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(
-                            checked = row.item.isActive,
-                            onCheckedChange = { onSetActive(row.draftId, it) },
-                            modifier = Modifier.semantics {
-                                contentDescription = switchDescription
-                            },
+                shape = FolioShapeTokens.medium,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.14f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                ),
+            ) {
+                FolioListRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = if (isFormula) ({ onEditFormula(index) }) else null,
+                    leading = {
+                        Text(
+                            text = if (isFormula) "ƒx" else "•",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.titleMedium,
                         )
-                        IconButton(
-                            onClick = { if (canMoveUp) onMove(index, index - 1) },
-                            enabled = canMoveUp,
-                            modifier = Modifier.semantics {
-                                contentDescription = moveUpDescription
-                            },
-                        ) {
-                            Text("↑")
+                    },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = row.item.isActive,
+                                onCheckedChange = { onSetActive(row.draftId, it) },
+                                modifier = Modifier
+                                    .size(width = 52.dp, height = 32.dp)
+                                    .graphicsLayer { scaleY = 0.875f }
+                                    .semantics {
+                                        contentDescription = switchDescription
+                                    },
+                            )
+                            IconButton(
+                                onClick = { if (canMoveUp) onMove(index, index - 1) },
+                                enabled = canMoveUp,
+                                modifier = Modifier.semantics {
+                                    contentDescription = moveUpDescription
+                                },
+                            ) {
+                                ReorderArrowIcon(pointingUp = true, enabled = canMoveUp)
+                            }
+                            IconButton(
+                                onClick = { if (canMoveDown) onMove(index, index + 1) },
+                                enabled = canMoveDown,
+                                modifier = Modifier.semantics {
+                                    contentDescription = moveDownDescription
+                                },
+                            ) {
+                                ReorderArrowIcon(pointingUp = false, enabled = canMoveDown)
+                            }
+                            FolioIconAction(
+                                onClick = { onRemove(row.draftId) },
+                                icon = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.widget_item_remove, title),
+                            )
                         }
-                        IconButton(
-                            onClick = { if (canMoveDown) onMove(index, index + 1) },
-                            enabled = canMoveDown,
-                            modifier = Modifier.semantics {
-                                contentDescription = moveDownDescription
-                            },
-                        ) {
-                            Text("↓")
-                        }
-                        FolioIconAction(
-                            onClick = { onRemove(row.draftId) },
-                            icon = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.widget_item_remove, title),
+                    },
+                    verticalPadding = FolioSpacing.extraSmall,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (row.item.isActive) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = providerText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                },
-                verticalPadding = FolioSpacing.extraSmall,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (row.item.isActive) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = providerText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReorderArrowIcon(pointingUp: Boolean, enabled: Boolean) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+        alpha = if (enabled) 1f else 0.38f,
+    )
+    val inwardOffset = if (pointingUp) 4.dp else (-4).dp
+    Canvas(modifier = Modifier.offset(x = inwardOffset).size(16.dp)) {
+        val centerX = size.width / 2f
+        val strokeWidth = 1.6.dp.toPx()
+        val headY = if (pointingUp) size.height * 0.24f else size.height * 0.76f
+        val shaftStartY = if (pointingUp) size.height * 0.76f else size.height * 0.24f
+        val headBaseY = if (pointingUp) size.height * 0.48f else size.height * 0.52f
+        val headLeftX = size.width * 0.22f
+        val headRightX = size.width * 0.78f
+
+        drawLine(
+            color = color,
+            start = Offset(centerX, shaftStartY),
+            end = Offset(centerX, headY),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(headLeftX, headBaseY),
+            end = Offset(centerX, headY),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(headRightX, headBaseY),
+            end = Offset(centerX, headY),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
     }
 }
 
@@ -582,7 +643,7 @@ private fun ReorderableMarketList(
                         selected.displayName,
                     )
                     val handleColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    androidx.compose.foundation.Canvas(
+                    Canvas(
                         modifier = Modifier
                             .size(FolioIconSize.large)
                             .semantics { contentDescription = handleDescription },
@@ -595,12 +656,12 @@ private fun ReorderableMarketList(
                             drawCircle(
                                 color = handleColor,
                                 radius = radius,
-                                center = androidx.compose.ui.geometry.Offset(xLeft, y),
+                                center = Offset(xLeft, y),
                             )
                             drawCircle(
                                 color = handleColor,
                                 radius = radius,
-                                center = androidx.compose.ui.geometry.Offset(xRight, y),
+                                center = Offset(xRight, y),
                             )
                         }
                     }

@@ -45,6 +45,7 @@ sealed interface FormulaEvaluation {
 
 internal sealed interface Instruction {
     data class Operand(val slot: Int) : Instruction
+    data class Constant(val value: BigDecimal) : Instruction
     data class Operator(val symbol: Char, val position: Int) : Instruction
 }
 
@@ -52,6 +53,7 @@ private sealed interface Lexeme {
     val position: Int
 
     data class Operand(val slot: Int, override val position: Int) : Lexeme
+    data class Constant(val value: BigDecimal, override val position: Int) : Lexeme
     data class Operator(val symbol: Char, override val position: Int) : Lexeme
     data class LeftParenthesis(override val position: Int) : Lexeme
     data class RightParenthesis(override val position: Int) : Lexeme
@@ -67,8 +69,9 @@ private const val MAX_FORMULA_MARKETS = 16
 private val formulaMathContext = MathContext.DECIMAL128
 
 /**
- * Parses the canonical formula syntax. Market references use one-based slots such as @1 and
- * operators and parentheses are individual tokens; whitespace is optional.
+ * Parses the canonical formula syntax. Market references use one-based slots such as @1, and
+ * decimal constants can be entered directly. Operators and parentheses are individual tokens;
+ * whitespace is optional.
  */
 fun parseMarketFormula(
     expression: String,
@@ -127,6 +130,20 @@ private fun scan(expression: String): ScanResult {
         val character = expression[index]
         if (character.isWhitespace()) {
             index++
+            continue
+        }
+        if (character in '0'..'9' ||
+            (character == '.' && expression.getOrNull(index + 1) in '0'..'9')
+        ) {
+            val start = index
+            while (index < expression.length && expression[index] in '0'..'9') index++
+            if (index < expression.length && expression[index] == '.') {
+                index++
+                while (index < expression.length && expression[index] in '0'..'9') index++
+            }
+            val value = expression.substring(start, index).toBigDecimalOrNull()
+                ?: return scanError(FormulaParseErrorCode.INVALID_CHARACTER, start)
+            appendLexeme(lexemes, Lexeme.Constant(value, start))?.let { return it }
             continue
         }
         when (character) {
@@ -196,13 +213,25 @@ private fun toPostfix(
     for (lexeme in lexemes) {
         when (lexeme) {
             is Lexeme.Operand -> {
-                if (!expectsOperand) return invalid(FormulaParseErrorCode.UNEXPECTED_TOKEN, lexeme.position)
+                if (!expectsOperand) {
+                    return invalid(FormulaParseErrorCode.UNEXPECTED_TOKEN, lexeme.position)
+                }
                 output += Instruction.Operand(lexeme.slot)
                 expectsOperand = false
             }
 
+            is Lexeme.Constant -> {
+                if (!expectsOperand) {
+                    return invalid(FormulaParseErrorCode.UNEXPECTED_TOKEN, lexeme.position)
+                }
+                output += Instruction.Constant(lexeme.value)
+                expectsOperand = false
+            }
+
             is Lexeme.LeftParenthesis -> {
-                if (!expectsOperand) return invalid(FormulaParseErrorCode.UNEXPECTED_TOKEN, lexeme.position)
+                if (!expectsOperand) {
+                    return invalid(FormulaParseErrorCode.UNEXPECTED_TOKEN, lexeme.position)
+                }
                 operators += lexeme
                 openPositions += lexeme.position
                 expectsOperand = true
@@ -287,6 +316,8 @@ fun evaluateMarketFormula(
                 val market = formula.operands[instruction.slot - 1]
                 values.addLast(requireNotNull(prices[market.key]))
             }
+
+            is Instruction.Constant -> values.addLast(instruction.value)
 
             is Instruction.Operator -> {
                 val right = values.removeLast()
