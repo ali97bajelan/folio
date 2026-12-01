@@ -66,6 +66,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 
@@ -192,9 +193,7 @@ internal fun AssetPriceWidgetLayout(
     )
     val sharedQuoteAt = displayRows.mapNotNull { it.quoteAt }.maxOrNull()
     val sharedQuoteAge = formatAssetPriceQuoteAge(context, sharedQuoteAt, now)
-    val headerSubtitle = sharedQuoteAge?.let {
-        context.getString(R.string.widget_market_watch_updated, it)
-    }
+    val headerSubtitle = formatAssetPriceHeaderTimestamp(context, sharedQuoteAt, now)
     val rowsWithIndividualAges = displayRows.map { row ->
         when (row) {
             is AssetPriceWidgetDisplayRow -> row.copy(
@@ -1207,6 +1206,27 @@ private fun formatAssetPriceQuoteAge(
             elapsed.toDays().toInt(),
         )
         else -> assetPriceDateFormat.format(quotedAt)
+    }
+}
+
+private fun formatAssetPriceHeaderTimestamp(
+    context: Context,
+    quotedAt: Instant?,
+    now: Instant,
+): String? {
+    if (quotedAt == null) return null
+
+    val zone = ZoneId.systemDefault()
+    val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
+    val quoteTime = quotedAt.atZone(zone)
+    val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", locale)
+        .withDecimalStyle(DecimalStyle.of(locale))
+    return if (quoteTime.toLocalDate() == now.atZone(zone).toLocalDate()) {
+        context.getString(R.string.widget_market_watch_today_at, timeFormatter.format(quoteTime))
+    } else {
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", locale)
+            .withDecimalStyle(DecimalStyle.of(locale))
+            .format(quoteTime)
     }
 }
 

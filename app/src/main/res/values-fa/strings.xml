@@ -141,7 +141,7 @@
     <string name="widget_asset_price_description">رصد بازارهای انتخابی و تغییرات قیمت در ۲۴ ساعت.</string>
     <string name="widget_market_watch_title">دیده‌بان بازار فولیو</string>
     <string name="widget_market_watch_compact_title">دیده‌بان بازار</string>
-    <string name="widget_market_watch_updated">به‌روزرسانی %1$s</string>
+    <string name="widget_market_watch_today_at">امروز %1$s</string>
     <string name="widget_market_watch_cached_age">ذخیره‌شده · %1$s</string>
     <string name="widget_market_watch_cached_age_compact">ذخیره %1$s</string>
     <string name="widget_market_watch_age_minutes_compact">%1$dm پیش</string>
