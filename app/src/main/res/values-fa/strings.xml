@@ -298,6 +298,10 @@
     <string name="asset_symbol_or_market">نماد یا بازار</string>
     <string name="widget_selected_assets">دارایی‌های انتخاب‌شده</string>
     <string name="widget_reorder_hint">برای تغییر ترتیب، دارایی را نگه دارید و بکشید.</string>
+    <plurals name="widget_items_remaining">
+        <item quantity="one">%1$d مورد باقی مانده</item>
+        <item quantity="other">%1$d مورد باقی مانده</item>
+    </plurals>
     <string name="widget_reorder_asset">برای جابه‌جایی %1$s را نگه دارید.</string>
     <string name="widget_add_asset">افزودن دارایی</string>
     <string name="widget_add_selected_asset">افزودن دارایی انتخاب‌شده</string>
