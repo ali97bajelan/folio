@@ -12,6 +12,9 @@ import com.example.folio.data.widget.MarketKey
 import com.example.folio.data.widget.MarketSelection
 import com.example.folio.data.widget.QuoteStatus
 import com.example.folio.data.widget.parseMarketFormula
+import com.example.folio.data.widget.DEFAULT_WIDGET_REFRESH_INTERVAL_MINUTES
+import com.example.folio.data.widget.MAX_WIDGET_REFRESH_INTERVAL_MINUTES
+import com.example.folio.data.widget.MIN_WIDGET_REFRESH_INTERVAL_MINUTES
 import com.example.folio.data.widget.WidgetConfiguration
 import com.example.folio.data.widget.WidgetKind
 import com.example.folio.data.widget.WidgetQuote
@@ -28,6 +31,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.job
+
+private const val DEFAULT_CUSTOM_REFRESH_INTERVAL_MINUTES = 30
+
+private fun parseRefreshIntervalMinutes(value: String): Int? {
+    val normalized = buildString {
+        value.trim().forEach { character ->
+            val digit = character.digitToIntOrNull() ?: return null
+            append(('0'.code + digit).toChar())
+        }
+    }
+    return normalized.toIntOrNull()
+}
 
 internal data class WidgetConfigurationItemDraft(
     val draftId: Long,
@@ -77,6 +92,9 @@ internal data class WidgetConfigurationUiState(
     val isLoading: Boolean = true,
     val currency: String = PortfolioCodes.IRT,
     val hideTotal: Boolean = false,
+    val refreshIntervalMinutes: Int = DEFAULT_WIDGET_REFRESH_INTERVAL_MINUTES,
+    val isCustomRefreshInterval: Boolean = false,
+    val customRefreshIntervalText: String = DEFAULT_CUSTOM_REFRESH_INTERVAL_MINUTES.toString(),
     val items: List<WidgetConfigurationItemDraft> = emptyList(),
     val nextDraftId: Long = 1L,
     val formulaDraft: WidgetFormulaEditorDraft? = null,
@@ -103,11 +121,20 @@ internal data class WidgetConfigurationUiState(
 
     val canSave: Boolean
         get() = initialized && !isLoading && !isSaving && !loadError &&
-            formulaDraft == null && !assetEditorOpen && (when (kind) {
+            isRefreshIntervalValid && formulaDraft == null && !assetEditorOpen && (when (kind) {
             WidgetKind.PORTFOLIO -> true
             WidgetKind.ASSET_PRICE -> items.isNotEmpty()
             null -> false
         })
+
+    val isRefreshIntervalValid: Boolean
+        get() = if (isCustomRefreshInterval) {
+            parseRefreshIntervalMinutes(customRefreshIntervalText)?.let {
+                it in MIN_WIDGET_REFRESH_INTERVAL_MINUTES..MAX_WIDGET_REFRESH_INTERVAL_MINUTES
+            } == true
+        } else {
+            refreshIntervalMinutes in MIN_WIDGET_REFRESH_INTERVAL_MINUTES..MAX_WIDGET_REFRESH_INTERVAL_MINUTES
+        }
 }
 
 internal class WidgetConfigurationViewModel(
@@ -156,6 +183,14 @@ internal class WidgetConfigurationViewModel(
                 isLoading = false,
                 currency = saved?.currency ?: PortfolioCodes.IRT,
                 hideTotal = saved?.hideTotal ?: false,
+                refreshIntervalMinutes = saved?.refreshIntervalMinutes
+                    ?: DEFAULT_WIDGET_REFRESH_INTERVAL_MINUTES,
+                isCustomRefreshInterval = saved?.refreshIntervalMinutes?.let { it !in REFRESH_INTERVAL_PRESETS }
+                    ?: false,
+                customRefreshIntervalText = saved?.refreshIntervalMinutes
+                    ?.takeIf { it !in REFRESH_INTERVAL_PRESETS }
+                    ?.toString()
+                    ?: DEFAULT_CUSTOM_REFRESH_INTERVAL_MINUTES.toString(),
                 items = draftItems,
                 nextDraftId = draftItems.size + 1L,
                 assetType = saved?.market?.assetType ?: PortfolioCodes.CRYPTO,
@@ -177,6 +212,49 @@ internal class WidgetConfigurationViewModel(
     fun updateHideTotal(hidden: Boolean) {
         if (_state.value.kind != WidgetKind.PORTFOLIO) return
         update { it.copy(hideTotal = hidden, saveError = false) }
+    }
+
+    fun updateRefreshIntervalSelection(minutes: Int?) {
+        val current = _state.value
+        if (minutes == null) {
+            val customText = current.customRefreshIntervalText
+                .takeIf(String::isNotBlank)
+                ?: DEFAULT_CUSTOM_REFRESH_INTERVAL_MINUTES.toString()
+            val customMinutes = parseRefreshIntervalMinutes(customText)
+                ?.takeIf { it in MIN_WIDGET_REFRESH_INTERVAL_MINUTES..MAX_WIDGET_REFRESH_INTERVAL_MINUTES }
+                ?: DEFAULT_CUSTOM_REFRESH_INTERVAL_MINUTES
+            update {
+                it.copy(
+                    refreshIntervalMinutes = customMinutes,
+                    isCustomRefreshInterval = true,
+                    customRefreshIntervalText = customText,
+                    saveError = false,
+                )
+            }
+        } else {
+            require(minutes in REFRESH_INTERVAL_PRESETS)
+            update {
+                it.copy(
+                    refreshIntervalMinutes = minutes,
+                    isCustomRefreshInterval = false,
+                    saveError = false,
+                )
+            }
+        }
+    }
+
+    fun updateCustomRefreshInterval(value: String) {
+        val parsed = parseRefreshIntervalMinutes(value)?.takeIf {
+            it in MIN_WIDGET_REFRESH_INTERVAL_MINUTES..MAX_WIDGET_REFRESH_INTERVAL_MINUTES
+        }
+        update {
+            it.copy(
+                customRefreshIntervalText = value,
+                refreshIntervalMinutes = parsed ?: it.refreshIntervalMinutes,
+                isCustomRefreshInterval = true,
+                saveError = false,
+            )
+        }
     }
 
     fun updateAssetType(assetType: String) {
@@ -678,6 +756,9 @@ internal class WidgetConfigurationViewModel(
         savedStateHandle[KEY_INITIALIZED] = value.initialized
         savedStateHandle[KEY_CURRENCY] = value.currency
         savedStateHandle[KEY_HIDE_TOTAL] = value.hideTotal
+        savedStateHandle[KEY_REFRESH_INTERVAL_MINUTES] = value.refreshIntervalMinutes
+        savedStateHandle[KEY_IS_CUSTOM_REFRESH_INTERVAL] = value.isCustomRefreshInterval
+        savedStateHandle[KEY_CUSTOM_REFRESH_INTERVAL_TEXT] = value.customRefreshIntervalText
         savedStateHandle[KEY_ASSET_TYPE] = value.assetType
         savedStateHandle[KEY_ASSET_EDITOR_OPEN] = value.assetEditorOpen
         savedStateHandle[KEY_PROVIDER] = value.provider
@@ -796,6 +877,11 @@ internal class WidgetConfigurationViewModel(
                 isLoading = savedStateHandle.get<Boolean>(KEY_INITIALIZED) != true,
                 currency = savedStateHandle.get<String>(KEY_CURRENCY) ?: PortfolioCodes.IRT,
                 hideTotal = savedStateHandle.get<Boolean>(KEY_HIDE_TOTAL) ?: false,
+                refreshIntervalMinutes = savedStateHandle.get<Int>(KEY_REFRESH_INTERVAL_MINUTES)
+                    ?: DEFAULT_WIDGET_REFRESH_INTERVAL_MINUTES,
+                isCustomRefreshInterval = savedStateHandle.get<Boolean>(KEY_IS_CUSTOM_REFRESH_INTERVAL) ?: false,
+                customRefreshIntervalText = savedStateHandle.get<String>(KEY_CUSTOM_REFRESH_INTERVAL_TEXT)
+                    ?: DEFAULT_CUSTOM_REFRESH_INTERVAL_MINUTES.toString(),
                 items = rows,
                 nextDraftId = nextDraftId,
                 formulaDraft = editor,
@@ -910,9 +996,18 @@ internal class WidgetConfigurationViewModel(
             hideTotal = hideTotal,
             items = if (kind == WidgetKind.ASSET_PRICE) items.map(WidgetConfigurationItemDraft::item) else emptyList(),
             revision = 0,
+            refreshIntervalMinutes = if (isCustomRefreshInterval) {
+                requireNotNull(parseRefreshIntervalMinutes(customRefreshIntervalText))
+            } else {
+                refreshIntervalMinutes
+            },
         )
 
     private companion object {
+        val REFRESH_INTERVAL_PRESETS = setOf(5, 15, 60)
+        const val KEY_REFRESH_INTERVAL_MINUTES = "widget_configuration.refresh_interval_minutes"
+        const val KEY_IS_CUSTOM_REFRESH_INTERVAL = "widget_configuration.is_custom_refresh_interval"
+        const val KEY_CUSTOM_REFRESH_INTERVAL_TEXT = "widget_configuration.custom_refresh_interval_text"
         const val KEY_WIDGET_ID = "widget_configuration.widget_id"
         const val KEY_KIND = "widget_configuration.kind"
         const val KEY_INITIALIZED = "widget_configuration.initialized"

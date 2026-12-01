@@ -94,6 +94,8 @@ class WidgetConfigurationActivity : AppCompatActivity() {
                         state = state,
                         onCurrencyChanged = configurationViewModel::updateCurrency,
                         onHideTotalChanged = configurationViewModel::updateHideTotal,
+                        onRefreshIntervalSelectionChanged = configurationViewModel::updateRefreshIntervalSelection,
+                        onCustomRefreshIntervalChanged = configurationViewModel::updateCustomRefreshInterval,
                         onAssetTypeChanged = configurationViewModel::updateAssetType,
                         onProviderChanged = configurationViewModel::updateProvider,
                         onQueryChanged = configurationViewModel::updateQuery,

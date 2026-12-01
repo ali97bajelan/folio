@@ -24,6 +24,8 @@ data class WidgetConfigurationEntity(
     @ColumnInfo(name = "hide_total") val hideTotal: Boolean,
     val revision: Long,
     @ColumnInfo(name = "retained_at") val retainedAt: Long? = null,
+    @ColumnInfo(name = "refresh_interval_minutes", defaultValue = "60")
+    val refreshIntervalMinutes: Int = 60,
 )
 
 @Entity(
@@ -280,6 +282,7 @@ interface WidgetDao {
             hideTotal = candidate.hideTotal,
             revision = Math.addExact(currentConfiguration?.revision ?: 0L, 1L),
             retainedAt = candidate.retainedAt,
+            refreshIntervalMinutes = candidate.refreshIntervalMinutes,
         )
         if (currentConfiguration == null) {
             insertConfiguration(savedConfiguration)
@@ -529,6 +532,7 @@ internal fun WidgetConfigurationWithItems.toModel(): WidgetConfiguration {
         items = orderedItems,
         revision = configuration.revision,
         retainedAt = configuration.retainedAt,
+        refreshIntervalMinutes = configuration.refreshIntervalMinutes,
     )
 }
 

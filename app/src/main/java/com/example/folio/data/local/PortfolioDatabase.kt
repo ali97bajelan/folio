@@ -279,7 +279,15 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
-@Database(entities = [TagEntity::class, LocationEntity::class, AssetEntity::class, AssetTagCrossRef::class, TransactionEntity::class, AssetPriceEntity::class, AssetValuationEntity::class, PortfolioSnapshotEntity::class, ProviderRefreshEntity::class, WidgetConfigurationEntity::class, WidgetMarketSelectionEntity::class, WidgetFormulaItemEntity::class, WidgetFormulaOperandEntity::class, WidgetQuoteEntity::class], version = 10, exportSchema = true)
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            "ALTER TABLE widget_configuration ADD COLUMN refresh_interval_minutes INTEGER NOT NULL DEFAULT 60",
+        )
+    }
+}
+
+@Database(entities = [TagEntity::class, LocationEntity::class, AssetEntity::class, AssetTagCrossRef::class, TransactionEntity::class, AssetPriceEntity::class, AssetValuationEntity::class, PortfolioSnapshotEntity::class, ProviderRefreshEntity::class, WidgetConfigurationEntity::class, WidgetMarketSelectionEntity::class, WidgetFormulaItemEntity::class, WidgetFormulaOperandEntity::class, WidgetQuoteEntity::class], version = 11, exportSchema = true)
 @TypeConverters(DbConverters::class)
 abstract class PortfolioDatabase : RoomDatabase() {
     abstract fun dao(): PortfolioDao

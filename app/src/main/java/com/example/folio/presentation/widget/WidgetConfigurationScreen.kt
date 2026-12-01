@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -36,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -50,6 +52,7 @@ import com.example.folio.data.widget.WidgetKind
 import com.example.folio.presentation.components.MarketInstrumentPicker
 import com.example.folio.presentation.design.FolioCard
 import com.example.folio.presentation.design.FolioChoiceChips
+import com.example.folio.presentation.design.FolioField
 import com.example.folio.presentation.design.FolioIconAction
 import com.example.folio.presentation.design.FolioIconSize
 import com.example.folio.presentation.design.FolioListRow
@@ -69,6 +72,8 @@ internal fun WidgetConfigurationScreen(
     state: WidgetConfigurationUiState,
     onCurrencyChanged: (String) -> Unit,
     onHideTotalChanged: (Boolean) -> Unit,
+    onRefreshIntervalSelectionChanged: (Int?) -> Unit,
+    onCustomRefreshIntervalChanged: (String) -> Unit,
     onAssetTypeChanged: (String) -> Unit,
     onProviderChanged: (String) -> Unit,
     onQueryChanged: (String) -> Unit,
@@ -194,6 +199,20 @@ internal fun WidgetConfigurationScreen(
             }
         }
 
+            if (!state.isLoading && !state.loadError && state.kind != null &&
+                state.formulaDraft == null && !state.assetEditorOpen
+            ) {
+                FolioCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = FolioSpacing.medium,
+                ) {
+                    RefreshIntervalOptions(
+                        state = state,
+                        onSelectionChanged = onRefreshIntervalSelectionChanged,
+                        onCustomIntervalChanged = onCustomRefreshIntervalChanged,
+                    )
+                }
+            }
         }
         Column(
             modifier = Modifier
@@ -253,6 +272,50 @@ internal fun WidgetConfigurationScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RefreshIntervalOptions(
+    state: WidgetConfigurationUiState,
+    onSelectionChanged: (Int?) -> Unit,
+    onCustomIntervalChanged: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
+        FolioChoiceChips(
+            options = listOf<Int?>(5, 15, 60, null),
+            selected = if (state.isCustomRefreshInterval) null else state.refreshIntervalMinutes,
+            onSelected = onSelectionChanged,
+            label = stringResource(R.string.widget_refresh_interval_label),
+            optionLabel = { minutes ->
+                when (minutes) {
+                    5 -> stringResource(R.string.widget_refresh_interval_5_minutes)
+                    15 -> stringResource(R.string.widget_refresh_interval_15_minutes)
+                    60 -> stringResource(R.string.widget_refresh_interval_1_hour)
+                    else -> stringResource(R.string.widget_refresh_interval_custom)
+                }
+            },
+        )
+        Text(
+            text = stringResource(R.string.widget_refresh_interval_shared_help),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (state.isCustomRefreshInterval) {
+            FolioField(
+                value = state.customRefreshIntervalText,
+                onValueChange = onCustomIntervalChanged,
+                label = stringResource(R.string.widget_refresh_interval_custom_label),
+                supportingText = stringResource(
+                    if (state.isRefreshIntervalValid) R.string.widget_refresh_interval_custom_hint
+                    else R.string.widget_refresh_interval_custom_error,
+                ),
+                isError = !state.isRefreshIntervalValid,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

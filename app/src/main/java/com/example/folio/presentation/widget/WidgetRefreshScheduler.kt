@@ -18,12 +18,15 @@ import androidx.work.workDataOf
 import com.example.folio.FolioApplication
 import com.example.folio.data.network.WidgetPeriodicRefreshWorker
 import com.example.folio.data.network.shouldSchedulePeriodicRefresh
+import com.example.folio.data.widget.DEFAULT_WIDGET_REFRESH_INTERVAL_MINUTES
 import com.example.folio.data.widget.WidgetKind
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 object WidgetRefreshScheduler {
     const val PERIODIC_WORK_NAME = "folio-widget-periodic-refresh"
+    private const val FAST_REFRESH_WORK_NAME = "folio-widget-fast-refresh"
 
     /**
      * Full reconciliation is reserved for startup/recovery after queued receiver callbacks. Restore
@@ -36,7 +39,7 @@ object WidgetRefreshScheduler {
         val installedKinds = installedWidgetKinds(appContext)
         reconcileConfigurations(app, installedKinds)
 
-        updatePeriodicSchedule(appContext, installedKinds.keys)
+        updatePeriodicSchedule(appContext, installedKinds)
         WidgetUpdateCoordinator.invalidateAll(appContext)
     }
 
@@ -88,38 +91,93 @@ object WidgetRefreshScheduler {
     /** Schedule/cancel periodic work and refresh UI without pruning saved configuration rows. */
     suspend fun scheduleAndInvalidate(context: Context) {
         val appContext = context.applicationContext
-        updatePeriodicSchedule(appContext, installedWidgetKinds(appContext).keys)
+        updatePeriodicSchedule(appContext, installedWidgetKinds(appContext))
         WidgetUpdateCoordinator.invalidateAll(appContext)
     }
 
-    /** Lightweight callback hook; onUpdate must not enqueue one-time work. */
+    /** Lightweight callback hook; onUpdate should not block on configuration or WorkManager I/O. */
     fun ensurePeriodicWork(context: Context) {
         val appContext = context.applicationContext
-        val installedIds = installedWidgetKinds(appContext).keys
-        val workManager = WorkManager.getInstance(appContext)
-        if (shouldSchedulePeriodicRefresh(installedIds)) {
-            workManager.enqueueUniquePeriodicWork(
-                PERIODIC_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
-                periodicRequest(),
-            )
-        } else {
-            workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
+        val app = appContext as? FolioApplication ?: return
+        app.applicationScope.launch {
+            try {
+                updatePeriodicSchedule(appContext, installedWidgetKinds(appContext))
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // The next app or receiver reconciliation will retry scheduling.
+            }
         }
     }
 
-    private suspend fun updatePeriodicSchedule(context: Context, installedIds: Set<Int>) {
+    private suspend fun updatePeriodicSchedule(
+        context: Context,
+        installedKinds: Map<Int, WidgetKind>,
+    ) {
         val workManager = WorkManager.getInstance(context)
-        if (shouldSchedulePeriodicRefresh(installedIds)) {
-            workManager.enqueueUniquePeriodicWork(
-                PERIODIC_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
-                periodicRequest(),
+        if (!shouldSchedulePeriodicRefresh(installedKinds.keys)) {
+            workManager.cancelUniqueWork(PERIODIC_WORK_NAME).await()
+            workManager.cancelUniqueWork(FAST_REFRESH_WORK_NAME).await()
+            return
+        }
+
+        val app = context.applicationContext as? FolioApplication ?: return
+        val refreshIntervalMinutes = effectiveRefreshIntervalMinutes(app, installedKinds)
+
+        if (refreshIntervalMinutes < MIN_PERIODIC_INTERVAL_MINUTES) {
+            workManager.cancelUniqueWork(PERIODIC_WORK_NAME).await()
+            workManager.enqueueUniqueWork(
+                FAST_REFRESH_WORK_NAME,
+                ExistingWorkPolicy.KEEP,
+                fastRefreshRequest(refreshIntervalMinutes),
             ).await()
         } else {
-            workManager.cancelUniqueWork(PERIODIC_WORK_NAME).await()
+            workManager.cancelUniqueWork(FAST_REFRESH_WORK_NAME).await()
+            workManager.enqueueUniquePeriodicWork(
+                PERIODIC_WORK_NAME,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                periodicRequest(refreshIntervalMinutes),
+            ).await()
         }
     }
+
+    internal suspend fun enqueueNextFastRefresh(context: Context, expectedIntervalMinutes: Int) {
+        val appContext = context.applicationContext
+        val installedKinds = installedWidgetKinds(appContext)
+        if (!shouldSchedulePeriodicRefresh(installedKinds.keys)) return
+
+        val app = appContext as? FolioApplication ?: return
+        val currentInterval = effectiveRefreshIntervalMinutes(app, installedKinds)
+        if (currentInterval != expectedIntervalMinutes || currentInterval >= MIN_PERIODIC_INTERVAL_MINUTES) return
+
+        WorkManager.getInstance(appContext).enqueueUniqueWork(
+            FAST_REFRESH_WORK_NAME,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            fastRefreshRequest(currentInterval),
+        ).await()
+    }
+
+    private suspend fun effectiveRefreshIntervalMinutes(
+        app: FolioApplication,
+        installedKinds: Map<Int, WidgetKind>,
+    ): Int {
+        val configurations = app.widgetRepository.configurations().associateBy { it.appWidgetId }
+        return installedKinds.minOfOrNull { (appWidgetId, kind) ->
+            configurations[appWidgetId]
+                ?.takeIf { it.kind == kind }
+                ?.refreshIntervalMinutes
+                ?: DEFAULT_WIDGET_REFRESH_INTERVAL_MINUTES
+        } ?: DEFAULT_WIDGET_REFRESH_INTERVAL_MINUTES
+    }
+
+    private fun fastRefreshRequest(intervalMinutes: Int) =
+        OneTimeWorkRequestBuilder<WidgetPeriodicRefreshWorker>()
+            .setInitialDelay(intervalMinutes.toLong(), TimeUnit.MINUTES)
+            .setConstraints(connectedNetworkConstraints())
+            .setInputData(
+                workDataOf(WidgetPeriodicRefreshWorker.FAST_REFRESH_INTERVAL_MINUTES_KEY to intervalMinutes),
+            )
+            .build()
 
     private fun installedWidgetKinds(context: Context): Map<Int, WidgetKind> {
         val manager = AppWidgetManager.getInstance(context)
@@ -135,8 +193,8 @@ object WidgetRefreshScheduler {
         }
     }
 
-    private fun periodicRequest() =
-        PeriodicWorkRequestBuilder<WidgetPeriodicRefreshWorker>(REFRESH_INTERVAL_HOURS, TimeUnit.HOURS)
+    private fun periodicRequest(intervalMinutes: Int) =
+        PeriodicWorkRequestBuilder<WidgetPeriodicRefreshWorker>(intervalMinutes.toLong(), TimeUnit.MINUTES)
             .setConstraints(connectedNetworkConstraints())
             .build()
 
@@ -144,7 +202,7 @@ object WidgetRefreshScheduler {
         .setRequiredNetworkType(NetworkType.CONNECTED)
         .build()
 
-    private const val REFRESH_INTERVAL_HOURS = 6L
+    private const val MIN_PERIODIC_INTERVAL_MINUTES = 15
 }
 
 internal enum class WidgetLifecycleAction {
