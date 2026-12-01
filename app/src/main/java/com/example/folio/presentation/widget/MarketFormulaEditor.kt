@@ -1,6 +1,7 @@
 package com.example.folio.presentation.widget
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -69,10 +71,16 @@ internal fun MarketFormulaEditor(
                     text = draft.expression,
                     selection = TextRange(draft.cursor.coerceIn(0, draft.expression.length)),
                 ),
-                onValueChange = { value -> onExpressionChanged(value.text, value.selection.start) },
+                onValueChange = { value ->
+                    onExpressionChanged(
+                        normalizeFormulaInput(value.text),
+                        value.selection.start,
+                    )
+                },
                 label = { Text(formulaLabel) },
                 minLines = 2,
                 maxLines = 4,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
                 modifier = Modifier.fillMaxWidth(),
                 isError = draft.parseError != null,
@@ -259,6 +267,17 @@ private fun PreviewCard(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.widget_formula_refresh_preview))
+        }
+    }
+}
+
+private fun normalizeFormulaInput(value: String): String = buildString(value.length) {
+    value.forEach { character ->
+        val digit = character.digitToIntOrNull()
+        when {
+            digit != null -> append(('0'.code + digit).toChar())
+            character == ',' || character == '٫' -> append('.')
+            else -> append(character)
         }
     }
 }
