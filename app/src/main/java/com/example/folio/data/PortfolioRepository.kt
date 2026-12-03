@@ -157,6 +157,8 @@ class PortfolioRepository(
         return priceId
     }
 
+    suspend fun latestPrice(id: Long): AssetPriceEntity? = dao.latestPrice(id)
+
     fun detail(id: Long): Flow<AssetDetail?> = combine(
         dao.observeAsset(id),
         dao.observeTransactionsForAsset(id),

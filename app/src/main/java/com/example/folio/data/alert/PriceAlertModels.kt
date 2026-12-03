@@ -161,6 +161,16 @@ sealed interface SaveAlertResult {
     data class Conflict(val current: PriceAlert?) : SaveAlertResult
 }
 
+/** Rule operations exposed to the alert management view model. */
+interface PriceAlertStore {
+    fun observeAlerts(): kotlinx.coroutines.flow.Flow<List<PriceAlert>>
+    suspend fun alert(alertId: Long): PriceAlert?
+    suspend fun save(draft: PriceAlertDraft): SaveAlertResult
+    suspend fun pause(id: Long, expectedRevision: Long): Boolean
+    suspend fun resume(id: Long, expectedRevision: Long): Boolean
+    suspend fun delete(id: Long, expectedRevision: Long): Boolean
+}
+
 internal fun canonicalDecimal(value: BigDecimal): String =
     if (value.signum() == 0) "0" else value.stripTrailingZeros().toPlainString()
 

@@ -1,20 +1,26 @@
 package com.example.folio
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.example.folio.data.alert.PriceAlertNotifications
 import com.example.folio.data.network.PriceRefreshWorker
 import com.example.folio.presentation.LanguagePreferences
 import com.example.folio.presentation.ThemePreferences
 import com.example.folio.presentation.MainViewModel
 import com.example.folio.presentation.PortfolioApp
 import com.example.folio.presentation.widget.WidgetLifecycleWorker
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : AppCompatActivity() {
+    private val pendingPriceAlertId = MutableStateFlow<Long?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        receivePriceAlertIntent(intent)
         val languagePreferences = LanguagePreferences(applicationContext)
         val themePreferences = ThemePreferences(applicationContext)
         // Apply the saved locale before Compose reads any string resources.
@@ -31,6 +37,31 @@ class MainActivity : AppCompatActivity() {
         ViewModelProvider(this, factory)[MainViewModel::class.java].seedDefaultLocations(
             resources.getStringArray(R.array.default_location_names).toList(),
         )
-        setContent { PortfolioApp(factory, languagePreferences, themePreferences) }
+        setContent {
+            PortfolioApp(
+                factory = factory,
+                languagePreferences = languagePreferences,
+                themePreferences = themePreferences,
+                notificationAlertId = pendingPriceAlertId,
+                onNotificationAlertHandled = { handledId ->
+                    if (pendingPriceAlertId.value == handledId) pendingPriceAlertId.value = null
+                    if (intent.getLongExtra(PriceAlertNotifications.EXTRA_ALERT_ID, 0L) == handledId) {
+                        intent.removeExtra(PriceAlertNotifications.EXTRA_ALERT_ID)
+                    }
+                },
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receivePriceAlertIntent(intent)
+    }
+
+    private fun receivePriceAlertIntent(intent: Intent?) {
+        if (intent?.action != PriceAlertNotifications.ACTION_OPEN_PRICE_ALERT) return
+        val alertId = intent.getLongExtra(PriceAlertNotifications.EXTRA_ALERT_ID, 0L)
+        if (alertId > 0L) pendingPriceAlertId.value = alertId
     }
 }

@@ -84,6 +84,7 @@ fun AssetEntity.hasSamePricingAs(other: AssetEntity): Boolean =
     @Update suspend fun updateTransaction(transaction: TransactionEntity)
     @Delete suspend fun deleteTransaction(transaction: TransactionEntity)
     @Query("SELECT * FROM portfolio_assetprice WHERE asset_id=:assetId ORDER BY captured_at DESC, id DESC") suspend fun prices(assetId: Long): List<AssetPriceEntity>
+    @Query("SELECT * FROM portfolio_assetprice WHERE asset_id=:assetId ORDER BY captured_at DESC, id DESC LIMIT 1") suspend fun latestPrice(assetId: Long): AssetPriceEntity?
     @Query("SELECT * FROM portfolio_assetprice WHERE asset_id=:assetId ORDER BY captured_at DESC, id DESC") fun observePrices(assetId: Long): Flow<List<AssetPriceEntity>>
     @Query("SELECT * FROM portfolio_assetprice") fun observeAllPrices(): Flow<List<AssetPriceEntity>>
     @Insert suspend fun insertPrice(price: AssetPriceEntity): Long

@@ -9,8 +9,8 @@ class PriceAlertRepository(
     private val dao: PriceAlertDao,
     private val clock: () -> Instant = { Instant.now() },
     private val onRulesChanged: () -> Unit = {},
-) : PriceAlertDeliveryStore {
-    fun observeAlerts(): Flow<List<PriceAlert>> =
+) : PriceAlertDeliveryStore, PriceAlertStore {
+    override fun observeAlerts(): Flow<List<PriceAlert>> =
         dao.observeAlerts().map { alerts -> alerts.map(PriceAlertWithRelations::toModel) }
 
     suspend fun enabledAlerts(): List<PriceAlert> =
@@ -19,7 +19,7 @@ class PriceAlertRepository(
     override suspend fun alert(alertId: Long): PriceAlert? =
         dao.alertWithRelations(alertId)?.toModel()
 
-    suspend fun save(draft: PriceAlertDraft): SaveAlertResult {
+    override suspend fun save(draft: PriceAlertDraft): SaveAlertResult {
         val timestamp = clock()
         val target = draft.target.canonicalized()
         val targetFields = target.toStorageFields()
@@ -63,13 +63,13 @@ class PriceAlertRepository(
         return saved
     }
 
-    suspend fun pause(id: Long, expectedRevision: Long): Boolean =
+    override suspend fun pause(id: Long, expectedRevision: Long): Boolean =
         transition(id, expectedRevision, PriceAlertStatus.ENABLED, PriceAlertStatus.PAUSED)
 
-    suspend fun resume(id: Long, expectedRevision: Long): Boolean =
+    override suspend fun resume(id: Long, expectedRevision: Long): Boolean =
         transition(id, expectedRevision, PriceAlertStatus.PAUSED, PriceAlertStatus.ENABLED)
 
-    suspend fun delete(id: Long, expectedRevision: Long): Boolean {
+    override suspend fun delete(id: Long, expectedRevision: Long): Boolean {
         require(id > 0) { "Alert id must be positive." }
         require(expectedRevision > 0) { "Expected revision must be positive." }
         val deleted = dao.deleteIfRevisionMatches(id, expectedRevision) == 1

@@ -1,6 +1,16 @@
 package com.example.folio.presentation
 
 import com.example.folio.PortfolioCodes
+import com.example.folio.FolioApplication
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
@@ -58,20 +68,35 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.*
 import com.example.folio.R
 import com.example.folio.data.AssetDetail
+import com.example.folio.data.alert.PriceAlertNotifications
+import com.example.folio.data.widget.MarketKey
+import com.example.folio.presentation.alert.LocalPriceAlertTargetCatalog
+import com.example.folio.presentation.alert.PriceAlertDetailScreen
+import com.example.folio.presentation.alert.PriceAlertEditor
+import com.example.folio.presentation.alert.PriceAlertNotificationAccess
+import com.example.folio.presentation.alert.PriceAlertsScreen
+import com.example.folio.presentation.alert.PriceAlertsViewModel
+import com.example.folio.presentation.alert.PriceAlertsViewModelFactory
+import com.example.folio.presentation.alert.resolvePriceAlertNotificationAccess
+import com.example.folio.presentation.alert.priceAlertMarketTargetIdentity
 import com.example.folio.data.AssetRow
 import com.example.folio.data.AssetTypeHistoryPoint
 import com.example.folio.data.DashboardData
 import com.example.folio.data.PortfolioHistoryPoint
 import com.example.folio.data.network.Instrument
 import com.example.folio.data.local.*
-import com.example.folio.data.widget.MarketKey
 import com.example.folio.data.widget.MarketSelection
 import com.example.folio.presentation.components.AddAssetMarketLookupAnchor
 import com.example.folio.presentation.components.AddAssetMarketLookupMenu
@@ -86,6 +111,8 @@ import com.example.folio.presentation.icons.FolioIcons
 import com.example.folio.presentation.widget.WidgetManagementScreen
 import com.example.folio.presentation.widget.WidgetUpdateCoordinator
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
@@ -204,21 +231,103 @@ private fun defaultProviderFor(assetType: String) = when (assetType) {
 private fun NavBackStackEntry.longArgument(name: String): Long? =
     arguments?.getString(name)?.toLongOrNull()
 
+private fun isPriceAlertEditorRoute(route: String): Boolean =
+    route in setOf(
+        "price-alert/new?target={target}",
+        "price-alert/edit/{id}",
+        "price-alert/set-again/{id}",
+    )
+
 private val FOLIO_TOP_LEVEL_ROUTES = setOf("dashboard", "assets", "transactions", "settings")
 
 internal fun isFolioTopLevelRoute(route: String): Boolean =
     route in FOLIO_TOP_LEVEL_ROUTES
+
+private sealed interface PriceAlertDestination {
+    val route: String
+
+    data object List : PriceAlertDestination {
+        override val route = "price-alerts"
+    }
+
+    data class New(val targetIdentity: String? = null) : PriceAlertDestination {
+        override val route = targetIdentity?.let {
+            "price-alert/new?target=${android.net.Uri.encode(it)}"
+        } ?: "price-alert/new"
+    }
+
+    data class Edit(val id: Long) : PriceAlertDestination {
+        override val route = "price-alert/edit/$id"
+    }
+
+    data class SetAgain(val id: Long) : PriceAlertDestination {
+        override val route = "price-alert/set-again/$id"
+    }
+
+    data class Detail(val id: Long) : PriceAlertDestination {
+        override val route = "price-alert/detail/$id"
+    }
+}
 
 @Composable
 fun PortfolioApp(
     factory: ViewModelProvider.Factory,
     languagePreferences: LanguagePreferences,
     themePreferences: ThemePreferences,
+    notificationAlertId: StateFlow<Long?> = MutableStateFlow(null),
+    onNotificationAlertHandled: (Long) -> Unit = {},
 ) {
     var theme by remember { mutableStateOf(themePreferences.current()) }
     val context = LocalContext.current
     val widgetThemeUpdateScope = rememberCoroutineScope()
     val viewModel: MainViewModel = viewModel(factory = factory)
+    val application = context.applicationContext as FolioApplication
+    val priceAlertsFactory = remember(application) {
+        PriceAlertsViewModelFactory(
+            store = application.priceAlertRepository,
+            targetCatalog = LocalPriceAlertTargetCatalog(
+                portfolioRepository = application.repository,
+                widgetRepository = application.widgetRepository,
+            ),
+        )
+    }
+    val priceAlertsViewModel: PriceAlertsViewModel = viewModel(factory = priceAlertsFactory)
+    val priceAlertsState by priceAlertsViewModel.state.collectAsStateWithLifecycle()
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        priceAlertsViewModel.updateNotificationAccess(
+            if (granted) PriceAlertNotificationAccess.ENABLED else PriceAlertNotificationAccess.PERMISSION_DENIED,
+        )
+    }
+    LaunchedEffect(priceAlertsState.requestNotificationPermission) {
+        if (priceAlertsState.requestNotificationPermission) {
+            priceAlertsViewModel.consumeNotificationPermissionRequest()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                priceAlertsViewModel.updateNotificationAccess(PriceAlertNotificationAccess.ENABLED)
+            }
+        }
+    }
+    val pendingNotificationAlertId by notificationAlertId.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(context) {
+        priceAlertsViewModel.updateNotificationAccess(
+            resolvePriceAlertNotificationAccess(context, priceAlertsViewModel.state.value.notificationAccess),
+        )
+    }
+    DisposableEffect(lifecycleOwner, context, priceAlertsViewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                priceAlertsViewModel.updateNotificationAccess(
+                    resolvePriceAlertNotificationAccess(context, priceAlertsViewModel.state.value.notificationAccess),
+                )
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val navigationController = rememberNavController()
     val snackbarHost = remember { SnackbarHostState() }
     val error by viewModel.error.collectAsStateWithLifecycle()
@@ -230,6 +339,17 @@ fun PortfolioApp(
             } else viewModel.clearError()
         }
     }
+    LaunchedEffect(pendingNotificationAlertId) {
+        val alertId = pendingNotificationAlertId ?: return@LaunchedEffect
+        navigationController.navigate(PriceAlertDestination.List.route) {
+            popUpTo("dashboard")
+            launchSingleTop = true
+        }
+        navigationController.navigate(PriceAlertDestination.Detail(alertId).route) {
+            launchSingleTop = true
+        }
+        onNotificationAlertHandled(alertId)
+    }
     val entry by navigationController.currentBackStackEntryAsState()
     val currentRoute = entry?.destination?.route ?: "dashboard"
     val isTopLevelRoute = isFolioTopLevelRoute(currentRoute)
@@ -238,6 +358,11 @@ fun PortfolioApp(
         "locations" -> stringResource(R.string.locations)
         "appearance-language" -> stringResource(R.string.appearance_language)
         "widgets" -> stringResource(R.string.widget_management_title)
+        "price-alerts" -> stringResource(R.string.price_alerts_title)
+        "price-alert/new?target={target}" -> stringResource(R.string.price_alert_new)
+        "price-alert/edit/{id}" -> stringResource(R.string.price_alert_edit)
+        "price-alert/set-again/{id}" -> stringResource(R.string.price_alert_new)
+        "price-alert/detail/{id}" -> stringResource(R.string.price_alert_details)
         "asset/new" -> stringResource(R.string.nav_assets)
         "asset/{id}" -> stringResource(R.string.asset_details)
         "asset/edit/{id}" -> stringResource(R.string.nav_assets)
@@ -247,6 +372,14 @@ fun PortfolioApp(
         else -> stringResource(R.string.personal_wealth)
     }
     val backDescription = stringResource(R.string.back)
+    val discardEditorOnBack: () -> Unit = {
+        if (isPriceAlertEditorRoute(currentRoute)) priceAlertsViewModel.cancelEditor()
+        navigationController.popBackStack()
+    }
+    BackHandler(enabled = isPriceAlertEditorRoute(currentRoute)) {
+        priceAlertsViewModel.cancelEditor()
+        navigationController.popBackStack()
+    }
 
     FolioTheme(theme = theme) {
         Scaffold(
@@ -266,7 +399,7 @@ fun PortfolioApp(
                 } else {
                     FolioTopBar(
                         title = contextualTitle,
-                        onBack = { navigationController.popBackStack() },
+                        onBack = discardEditorOnBack,
                         backDescription = backDescription,
                     )
                 }
@@ -317,7 +450,127 @@ fun PortfolioApp(
                         appearanceLanguage = { navigationController.navigate("appearance-language") },
                         tags = { navigationController.navigate("tags") },
                         locations = { navigationController.navigate("locations") },
+                        priceAlerts = { navigationController.navigate(PriceAlertDestination.List.route) },
                     )
+                }
+                composable(PriceAlertDestination.List.route) {
+                    PriceAlertsScreen(
+                        viewModel = priceAlertsViewModel,
+                        onNewAlert = { navigationController.navigate(PriceAlertDestination.New().route) },
+                        onOpenAlert = { navigationController.navigate(PriceAlertDestination.Detail(it).route) },
+                        onEditAlert = { navigationController.navigate(PriceAlertDestination.Edit(it).route) },
+                        onSetAgain = { navigationController.navigate(PriceAlertDestination.SetAgain(it).route) },
+                        onNotificationSettings = { openPriceAlertNotificationSettings(context) },
+                    )
+                }
+                composable(
+                    route = "price-alert/new?target={target}",
+                    arguments = listOf(
+                        navArgument("target") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                    ),
+                ) { backStackEntry ->
+                    val targetIdentity = backStackEntry.arguments?.getString("target")
+                        ?.let(android.net.Uri::decode)
+                    LaunchedEffect(targetIdentity, backStackEntry.id) {
+                        priceAlertsViewModel.beginNew(targetIdentity, routeKey = backStackEntry.id)
+                    }
+                    PriceAlertEditor(
+                        viewModel = priceAlertsViewModel,
+                        locale = context.resources.configuration.locales[0] ?: Locale.getDefault(),
+                        onDone = { navigationController.popBackStack() },
+                        onExistingAlert = { alertId ->
+                            navigationController.popBackStack()
+                            navigationController.navigate(PriceAlertDestination.Detail(alertId).route)
+                        },
+                        onCancel = { navigationController.popBackStack() },
+                    )
+                }
+                composable(
+                    route = "price-alert/edit/{id}",
+                    arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    backStackEntry.longArgument("id")?.let { id ->
+                        LaunchedEffect(id, backStackEntry.id) {
+                            priceAlertsViewModel.beginEdit(id, routeKey = backStackEntry.id)
+                            val alertState = priceAlertsViewModel.state.value
+                            if (alertState.editor == null) {
+                                if (alertState.selectedAlert?.status == com.example.folio.data.alert.PriceAlertStatus.TRIGGERED) {
+                                    navigationController.popBackStack()
+                                    navigationController.navigate(PriceAlertDestination.Detail(id).route) {
+                                        launchSingleTop = true
+                                    }
+                                } else {
+                                    navigationController.navigate(PriceAlertDestination.List.route) {
+                                        popUpTo("dashboard")
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                        }
+                        PriceAlertEditor(
+                            viewModel = priceAlertsViewModel,
+                            locale = context.resources.configuration.locales[0] ?: Locale.getDefault(),
+                            onDone = { navigationController.popBackStack() },
+                            onExistingAlert = { alertId ->
+                                navigationController.popBackStack()
+                                navigationController.navigate(PriceAlertDestination.Detail(alertId).route)
+                            },
+                            onCancel = { navigationController.popBackStack() },
+                        )
+                    }
+                }
+                composable(
+                    route = "price-alert/set-again/{id}",
+                    arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    backStackEntry.longArgument("id")?.let { id ->
+                        LaunchedEffect(id, backStackEntry.id) {
+                            val opened = priceAlertsViewModel.setAgain(id, routeKey = backStackEntry.id)
+                            if (!opened && priceAlertsViewModel.state.value.editor == null) {
+                                navigationController.navigate(PriceAlertDestination.List.route) {
+                                    popUpTo("dashboard")
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                        PriceAlertEditor(
+                            viewModel = priceAlertsViewModel,
+                            locale = context.resources.configuration.locales[0] ?: Locale.getDefault(),
+                            onDone = { navigationController.popBackStack() },
+                            onExistingAlert = { alertId ->
+                                navigationController.popBackStack()
+                                navigationController.navigate(PriceAlertDestination.Detail(alertId).route)
+                            },
+                            onCancel = { navigationController.popBackStack() },
+                        )
+                    }
+                }
+                composable(
+                    route = "price-alert/detail/{id}",
+                    arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    backStackEntry.longArgument("id")?.let { id ->
+                        LaunchedEffect(id) {
+                            if (!priceAlertsViewModel.openAlert(id)) {
+                                navigationController.navigate(PriceAlertDestination.List.route) {
+                                    popUpTo("dashboard")
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                        PriceAlertDetailScreen(
+                            alertId = id,
+                            viewModel = priceAlertsViewModel,
+                            onEdit = { navigationController.navigate(PriceAlertDestination.Edit(it).route) },
+                            onSetAgain = { navigationController.navigate(PriceAlertDestination.SetAgain(it).route) },
+                            onDeleted = { navigationController.popBackStack() },
+                            onNotificationSettings = { openPriceAlertNotificationSettings(context) },
+                        )
+                    }
                 }
                 composable("widgets") {
                     val widgetMessageScope = rememberCoroutineScope()
@@ -364,6 +617,11 @@ fun PortfolioApp(
                             edit = { navigationController.navigate("asset/edit/$id") },
                             price = { navigationController.navigate("price/$id") },
                             tx = { navigationController.navigate("transaction/new?asset=$id") },
+                            setPriceAlert = { key, currency ->
+                                navigationController.navigate(
+                                    PriceAlertDestination.New(priceAlertMarketTargetIdentity(key, currency)).route,
+                                )
+                            },
                             back = { navigationController.popBackStack() },
                         )
                     }
@@ -431,6 +689,14 @@ private fun FolioBrandTopBar(sectionTitle: String) {
             )
         }
     }
+}
+
+private fun openPriceAlertNotificationSettings(context: Context) {
+    val intent = Intent("android.settings.APP_NOTIFICATION_SETTINGS").apply {
+        putExtra("android.provider.extra.APP_PACKAGE", context.packageName)
+        putExtra("android.provider.extra.CHANNEL_ID", PriceAlertNotifications.CHANNEL_ID)
+    }
+    context.startActivity(intent)
 }
 
 @Composable
@@ -1615,6 +1881,7 @@ private fun AssetDetailScreen(
     edit: () -> Unit,
     price: () -> Unit,
     tx: () -> Unit,
+    setPriceAlert: (MarketKey, String?) -> Unit,
     back: () -> Unit,
 ) {
     val detail by remember(vm, id) { vm.detail(id) }.collectAsStateWithLifecycle(initialValue = null)
@@ -1633,6 +1900,13 @@ private fun AssetDetailScreen(
         )
     }
     val assetRow = dashboard.assetRows.firstOrNull { it.asset.id == id }
+    val assetMarketKey = MarketKey(
+        provider = assetDetail.asset.priceProvider,
+        providerSymbol = assetDetail.asset.providerSymbol.ifBlank { assetDetail.asset.symbol },
+    )
+    val canSetPriceAlert = assetDetail.asset.isActive &&
+        assetDetail.asset.pricingMode == PortfolioCodes.MARKET &&
+        runCatching { priceAlertMarketTargetIdentity(assetMarketKey, null) }.isSuccess
 
     if (confirm) {
         FolioDialog(
@@ -1682,6 +1956,16 @@ private fun AssetDetailScreen(
             onClick = tx,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (canSetPriceAlert) {
+            Spacer(Modifier.height(FolioSpacing.small))
+            FolioSecondaryButton(
+                text = stringResource(R.string.price_alert_asset_action),
+                onClick = {
+                    setPriceAlert(assetMarketKey, assetDetail.prices.firstOrNull()?.currency)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(FolioSpacing.small))
         Row(horizontalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
             FolioSecondaryButton(
@@ -2962,6 +3246,7 @@ private fun Settings(
     appearanceLanguage: () -> Unit,
     tags: () -> Unit,
     locations: () -> Unit,
+    priceAlerts: () -> Unit,
 ) {
     Page(stringResource(R.string.nav_more), subtitle = null, showHeading = false) {
         PanelCard(Modifier.fillMaxWidth()) {
@@ -2971,6 +3256,16 @@ private fun Settings(
             ) {
                 Text(stringResource(R.string.widget_management_title), fontWeight = FontWeight.Bold)
                 Tiny(stringResource(R.string.widget_management_hint))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        PanelCard(Modifier.fillMaxWidth()) {
+            FolioListRow(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = priceAlerts,
+            ) {
+                Text(stringResource(R.string.price_alert_settings_entry), fontWeight = FontWeight.Bold)
+                Tiny(stringResource(R.string.price_alert_settings_hint))
             }
         }
         Spacer(Modifier.height(10.dp))

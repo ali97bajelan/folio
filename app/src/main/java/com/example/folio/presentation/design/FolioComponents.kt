@@ -348,7 +348,7 @@ fun FolioField(
 @Composable
 fun <T> FolioChoiceChips(
     options: List<T>,
-    selected: T,
+    selected: T?,
     onSelected: (T) -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
