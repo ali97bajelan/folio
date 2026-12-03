@@ -337,6 +337,9 @@
     <string name="price_alert_loading_targets">در حال بارگیری دارایی‌ها و فرمول‌های بازار…</string>
     <string name="price_alert_source_changed">این مورد دیده‌بان بازار تغییر کرده است</string>
     <string name="price_alert_source_changed_message">یک مورد ذخیره‌شدهٔ فعلی انتخاب کنید یا از صفحهٔ هشدارهای قیمت هشدار بسازید.</string>
+    <string name="price_alert_market_watch_action">هشدارهای قیمت</string>
+    <string name="price_alert_market_watch_row_action">تنظیم هشدار قیمت برای %1$s</string>
+    <string name="price_alert_market_watch_save_first">برای تنظیم هشدار قیمت، این مورد را ذخیره کنید.</string>
     <string name="price_alert_currency_waiting">برای تشخیص واحد بومی قیمت، پیش از ذخیره یک قیمت معتبر لازم است.</string>
     <string name="price_alert_waiting_for_quote">در انتظار قیمت معتبر · %1$s</string>
     <string name="price_alert_quote_age">زمان قیمت · %1$s</string>

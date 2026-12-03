@@ -109,6 +109,7 @@ internal data class WidgetConfigurationUiState(
     val isSaving: Boolean = false,
     val saveError: Boolean = false,
     val loadError: Boolean = false,
+    val savedConfiguration: WidgetConfiguration? = null,
 ) {
     val markets: List<MarketSelection>
         get() = items.mapNotNull { (it.item as? WatchItem.Market)?.selection }
@@ -150,9 +151,21 @@ internal class WidgetConfigurationViewModel(
 
     fun initialize(appWidgetId: Int, kind: WidgetKind, existing: WidgetConfiguration?) {
         require(appWidgetId > 0)
+        val savedConfiguration = existing?.takeIf {
+            it.appWidgetId == appWidgetId &&
+                it.kind == kind &&
+                it.retainedAt == null &&
+                it.revision > 0L
+        }
         val current = _state.value
         if (current.initialized && current.appWidgetId == appWidgetId && current.kind == kind) {
-            setState(current.copy(isLoading = false, isSaving = false))
+            setState(
+                current.copy(
+                    isLoading = false,
+                    isSaving = false,
+                    savedConfiguration = savedConfiguration,
+                ),
+            )
             return
         }
 
@@ -161,7 +174,7 @@ internal class WidgetConfigurationViewModel(
                 savedStateHandle.get<Int>(KEY_WIDGET_ID) == appWidgetId &&
                 savedStateHandle.get<String>(KEY_KIND) == kind.name
         if (hasMatchingRestoredDraft) {
-            setState(current.copy(isLoading = false))
+            setState(current.copy(isLoading = false, savedConfiguration = savedConfiguration))
             return
         }
 
@@ -193,6 +206,7 @@ internal class WidgetConfigurationViewModel(
                     ?: DEFAULT_CUSTOM_REFRESH_INTERVAL_MINUTES.toString(),
                 items = draftItems,
                 nextDraftId = draftItems.size + 1L,
+                savedConfiguration = savedConfiguration,
                 assetType = saved?.market?.assetType ?: PortfolioCodes.CRYPTO,
                 provider = "",
             ),

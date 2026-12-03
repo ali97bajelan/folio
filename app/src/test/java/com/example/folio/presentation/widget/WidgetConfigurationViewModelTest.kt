@@ -343,6 +343,40 @@ class WidgetConfigurationViewModelTest {
         assertNull(viewModel.state.value.formulaDraft?.preview?.value)
     }
 
+    @Test
+    fun only_the_persisted_configuration_for_this_widget_is_exposed_as_the_alert_baseline() {
+        val saved = WidgetConfiguration(
+            appWidgetId = 36,
+            kind = WidgetKind.ASSET_PRICE,
+            currency = PortfolioCodes.IRT,
+            hideTotal = false,
+            items = listOf(
+                WatchItem.Formula(
+                    formulaId = 71L,
+                    name = "Bitcoin doubled",
+                    expression = "@1 * 2",
+                    operands = listOf(selection(PortfolioCodes.NOBITEX, "BTC-USDT", "Bitcoin", "BTC")),
+                ),
+            ),
+            revision = 5L,
+        )
+        val existingWidget = WidgetConfigurationViewModel(
+            WidgetRepository(EmptyWidgetDao),
+            SavedStateHandle(),
+        )
+        existingWidget.initialize(36, WidgetKind.ASSET_PRICE, saved)
+
+        val clonedWidget = WidgetConfigurationViewModel(
+            WidgetRepository(EmptyWidgetDao),
+            SavedStateHandle(),
+        )
+        clonedWidget.initialize(37, WidgetKind.ASSET_PRICE, saved)
+
+        assertEquals(saved, existingWidget.state.value.savedConfiguration)
+        assertNull(clonedWidget.state.value.savedConfiguration)
+        assertEquals(0L, (clonedWidget.state.value.items.single().item as WatchItem.Formula).formulaId)
+    }
+
     private fun selection(provider: String, providerSymbol: String, name: String, symbol: String) =
         MarketSelection(
             key = MarketKey(provider, providerSymbol),

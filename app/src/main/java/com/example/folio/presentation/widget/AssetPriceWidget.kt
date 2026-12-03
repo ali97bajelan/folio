@@ -224,6 +224,8 @@ internal fun AssetPriceWidgetLayout(
             ) {
                 AssetPriceWidgetBody(
                     context = context,
+                    appWidgetId = appWidgetId,
+                    configurationRevision = configuration?.revision ?: 0L,
                     hasWatchItems = configuration?.items?.any(WatchItem::isActive) == true,
                     rows = rowsWithIndividualAges,
                     loadFailed = loadFailed,
@@ -357,6 +359,8 @@ private fun MarketWatchActionButton(
 @Composable
 private fun AssetPriceWidgetBody(
     context: Context,
+    appWidgetId: Int,
+    configurationRevision: Long,
     hasWatchItems: Boolean,
     rows: List<MarketWatchWidgetDisplayRow>,
     loadFailed: Boolean,
@@ -416,12 +420,28 @@ private fun AssetPriceWidgetBody(
                     loadFailed = loadFailed,
                     compact = compact,
                     rowHeightDp = rowHeightDp,
+                    alertAction = marketWatchAlertAction(
+                        MarketWatchAlertRequest(
+                            appWidgetId = appWidgetId,
+                            configurationRevision = configurationRevision,
+                            itemKind = row.alertItemKind,
+                            itemId = row.alertItemId,
+                        ),
+                    ),
                 )
                 is MarketFormulaWidgetDisplayRow -> MarketFormulaQuoteRow(
                     context = context,
                     displayRow = row,
                     compact = compact,
                     rowHeightDp = rowHeightDp,
+                    alertAction = marketWatchAlertAction(
+                        MarketWatchAlertRequest(
+                            appWidgetId = appWidgetId,
+                            configurationRevision = configurationRevision,
+                            itemKind = row.alertItemKind,
+                            itemId = row.alertItemId,
+                        ),
+                    ),
                 )
             }
         }
@@ -434,6 +454,7 @@ private fun MarketFormulaQuoteRow(
     displayRow: MarketFormulaWidgetDisplayRow,
     compact: Boolean,
     rowHeightDp: Int,
+    alertAction: Action,
 ) {
     val presentation = displayRow.presentation
     val value = presentation.value?.let { formulaValue ->
@@ -452,7 +473,7 @@ private fun MarketFormulaQuoteRow(
         ?: displayRow.quoteAge.takeIf { compactCachedAge == null }
     val compactMeta = compactCachedAge ?: secondaryText
     val accessibleDescription = listOfNotNull(
-        displayRow.formula.name,
+        context.getString(R.string.price_alert_market_watch_row_action, displayRow.formula.name),
         status.takeIf(String::isNotBlank),
         cachedAge,
         value,
@@ -469,6 +490,7 @@ private fun MarketFormulaQuoteRow(
             Row(
                 modifier = GlanceModifier
                     .fillMaxSize()
+                    .clickable(alertAction)
                     .background(GlanceTheme.colors.surfaceVariant)
                     .cornerRadius(FolioWidgetTokens.Shape.marketWatchRow)
                     .padding(
@@ -632,6 +654,8 @@ private sealed interface MarketWatchWidgetDisplayRow {
     val stableId: Long
     val quoteAt: Instant?
     val quoteAge: String?
+    val alertItemKind: MarketWatchAlertItemKind
+    val alertItemId: Long
 }
 
 private data class AssetPriceWidgetDisplayRow(
@@ -642,6 +666,8 @@ private data class AssetPriceWidgetDisplayRow(
 ) : MarketWatchWidgetDisplayRow {
     override val stableId: Long get() = row.stableId
     override val quoteAt: Instant? get() = presentation.quoteAt
+    override val alertItemKind: MarketWatchAlertItemKind get() = MarketWatchAlertItemKind.MARKET
+    override val alertItemId: Long get() = row.selection.selectionId
 }
 
 private data class MarketFormulaWidgetDisplayRow(
@@ -651,6 +677,8 @@ private data class MarketFormulaWidgetDisplayRow(
 ) : MarketWatchWidgetDisplayRow {
     override val stableId: Long get() = -formula.formulaId - 1L
     override val quoteAt: Instant? get() = presentation.quoteAt
+    override val alertItemKind: MarketWatchAlertItemKind get() = MarketWatchAlertItemKind.FORMULA
+    override val alertItemId: Long get() = formula.formulaId
 }
 
 private fun buildMarketWatchDisplayRows(
@@ -694,6 +722,7 @@ private fun AssetPriceQuoteRow(
     loadFailed: Boolean,
     compact: Boolean,
     rowHeightDp: Int,
+    alertAction: Action,
 ) {
     val selection = displayRow.row.selection
     val presentation = displayRow.presentation
@@ -737,7 +766,7 @@ private fun AssetPriceQuoteRow(
     val wide = !compact
     val accessibilityTitle = listOfNotNull(symbol, displayName).joinToString(" · ")
     val rowDescription = listOfNotNull(
-        accessibilityTitle,
+        context.getString(R.string.price_alert_market_watch_row_action, accessibilityTitle),
         provider,
         stateText,
         amount ?: context.getString(R.string.widget_asset_price_unavailable),
@@ -745,6 +774,7 @@ private fun AssetPriceQuoteRow(
     ).joinToString(". ")
     val cardModifier = GlanceModifier
         .fillMaxSize()
+        .clickable(alertAction)
         .background(GlanceTheme.colors.surfaceVariant)
         .cornerRadius(FolioWidgetTokens.Shape.marketWatchRow)
         .padding(

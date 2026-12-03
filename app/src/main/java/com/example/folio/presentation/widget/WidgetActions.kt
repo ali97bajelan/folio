@@ -2,11 +2,13 @@ package com.example.folio.presentation.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.glance.LocalContext
 import androidx.glance.GlanceId
 import androidx.glance.action.Action
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity as actionStartActivityWithIntent
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -33,6 +35,10 @@ internal fun configureWidgetAction(appWidgetId: Int): Action =
     actionStartActivity<WidgetConfigurationActivity>(
         actionParametersOf(WIDGET_ID_ACTION_PARAMETER to appWidgetId),
     )
+
+@Composable
+internal fun marketWatchAlertAction(request: MarketWatchAlertRequest): Action =
+    actionStartActivityWithIntent(request.toIntent(LocalContext.current))
 
 class TogglePortfolioTotalAction : ActionCallback {
     override suspend fun onAction(

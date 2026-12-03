@@ -48,10 +48,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Notifications
 import com.example.folio.PortfolioCodes
 import com.example.folio.R
 import com.example.folio.data.widget.MarketSelection
 import com.example.folio.data.widget.WatchItem
+import com.example.folio.data.widget.WidgetConfiguration
 import com.example.folio.data.widget.WidgetKind
 import com.example.folio.presentation.components.MarketInstrumentPicker
 import com.example.folio.presentation.design.FolioCard
@@ -69,6 +71,7 @@ import com.example.folio.presentation.design.FolioSelector
 import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioShapeTokens
+import com.example.folio.presentation.design.FolioMinimumTouchTarget
 import com.example.folio.presentation.design.isolateFinancialText
 
 @Composable
@@ -89,6 +92,7 @@ internal fun WidgetConfigurationScreen(
     onMoveItem: (Int, Int) -> Unit,
     onRemoveItem: (Long) -> Unit,
     onSetItemActive: (Long, Boolean) -> Unit,
+    onOpenSavedItemAlerts: (MarketWatchAlertRequest) -> Unit,
     onOpenFormulaEditor: (Int?) -> Unit,
     onFormulaNameChanged: (String) -> Unit,
     onFormulaAssetTypeChanged: (String) -> Unit,
@@ -197,6 +201,7 @@ internal fun WidgetConfigurationScreen(
                     onMoveItem = onMoveItem,
                     onRemoveItem = onRemoveItem,
                     onSetItemActive = onSetItemActive,
+                    onOpenSavedItemAlerts = onOpenSavedItemAlerts,
                     onOpenFormulaEditor = onOpenFormulaEditor,
                     onOpenAssetEditor = onOpenAssetEditor,
                 )
@@ -368,6 +373,7 @@ private fun PriceOptions(
     onMoveItem: (Int, Int) -> Unit,
     onRemoveItem: (Long) -> Unit,
     onSetItemActive: (Long, Boolean) -> Unit,
+    onOpenSavedItemAlerts: (MarketWatchAlertRequest) -> Unit,
     onOpenFormulaEditor: (Int?) -> Unit,
     onOpenAssetEditor: () -> Unit,
 ) {
@@ -390,9 +396,11 @@ private fun PriceOptions(
             )
             WidgetItemList(
                 items = state.items,
+                savedConfiguration = state.savedConfiguration,
                 onMove = onMoveItem,
                 onRemove = onRemoveItem,
                 onSetActive = onSetItemActive,
+                onOpenSavedItemAlerts = onOpenSavedItemAlerts,
                 onEditFormula = onOpenFormulaEditor,
             )
         }
@@ -466,9 +474,11 @@ private fun AssetOptions(
 @Composable
 private fun WidgetItemList(
     items: List<WidgetConfigurationItemDraft>,
+    savedConfiguration: WidgetConfiguration?,
     onMove: (Int, Int) -> Unit,
     onRemove: (Long) -> Unit,
     onSetActive: (Long, Boolean) -> Unit,
+    onOpenSavedItemAlerts: (MarketWatchAlertRequest) -> Unit,
     onEditFormula: (Int?) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -639,6 +649,32 @@ private fun WidgetItemList(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (isEligibleMarketWatchAlertItem(row.item)) {
+                            val alertRequest = marketWatchAlertRequestForSavedItem(
+                                configuration = savedConfiguration,
+                                item = row.item,
+                            )
+                            val alertActionDescription = stringResource(
+                                R.string.price_alert_market_watch_row_action,
+                                title,
+                            )
+                            FolioSecondaryButton(
+                                text = stringResource(R.string.price_alert_market_watch_action),
+                                onClick = { alertRequest?.let(onOpenSavedItemAlerts) },
+                                modifier = Modifier
+                                    .heightIn(min = FolioMinimumTouchTarget)
+                                    .semantics { contentDescription = alertActionDescription },
+                                enabled = alertRequest != null,
+                                leadingIcon = Icons.Default.Notifications,
+                            )
+                            if (alertRequest == null) {
+                                Text(
+                                    text = stringResource(R.string.price_alert_market_watch_save_first),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }

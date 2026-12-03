@@ -107,6 +107,7 @@ class WidgetConfigurationActivity : AppCompatActivity() {
                         onMoveItem = configurationViewModel::moveItem,
                         onRemoveItem = configurationViewModel::removeItem,
                         onSetItemActive = configurationViewModel::setItemActive,
+                        onOpenSavedItemAlerts = ::openSavedItemAlerts,
                         onOpenFormulaEditor = { index ->
                             configurationViewModel.openFormulaEditor(index)
                             lifecycleScope.launch {
@@ -162,6 +163,11 @@ class WidgetConfigurationActivity : AppCompatActivity() {
                 configurationViewModel.markLoadFailed()
             }
         }
+    }
+
+    private fun openSavedItemAlerts(request: MarketWatchAlertRequest) {
+        startActivity(request.toIntent(this))
+        finish()
     }
 
     private fun saveConfiguration() {

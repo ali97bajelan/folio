@@ -408,6 +408,9 @@
     <string name="price_alert_loading_targets">Loading market and formula targets…</string>
     <string name="price_alert_source_changed">This Market Watch item changed</string>
     <string name="price_alert_source_changed_message">Choose a current saved item or create an alert from the Price alerts screen.</string>
+    <string name="price_alert_market_watch_action">Price alerts</string>
+    <string name="price_alert_market_watch_row_action">Set a price alert for %1$s</string>
+    <string name="price_alert_market_watch_save_first">Save this item before setting a price alert.</string>
     <string name="price_alert_currency_waiting">A usable quote is required to identify the native price unit before saving.</string>
     <string name="price_alert_waiting_for_quote">Waiting for a usable quote · %1$s</string>
     <string name="price_alert_quote_age">Quote time · %1$s</string>

@@ -12,15 +12,18 @@ import com.example.folio.presentation.LanguagePreferences
 import com.example.folio.presentation.ThemePreferences
 import com.example.folio.presentation.MainViewModel
 import com.example.folio.presentation.PortfolioApp
+import com.example.folio.presentation.widget.MarketWatchAlertRequest
 import com.example.folio.presentation.widget.WidgetLifecycleWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : AppCompatActivity() {
     private val pendingPriceAlertId = MutableStateFlow<Long?>(null)
+    private val pendingMarketWatchAlertRequest = MutableStateFlow<MarketWatchAlertRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         receivePriceAlertIntent(intent)
+        receiveMarketWatchAlertIntent(intent)
         val languagePreferences = LanguagePreferences(applicationContext)
         val themePreferences = ThemePreferences(applicationContext)
         // Apply the saved locale before Compose reads any string resources.
@@ -49,6 +52,17 @@ class MainActivity : AppCompatActivity() {
                         intent.removeExtra(PriceAlertNotifications.EXTRA_ALERT_ID)
                     }
                 },
+                marketWatchAlertRequest = pendingMarketWatchAlertRequest,
+                onMarketWatchAlertHandled = { request ->
+                    if (pendingMarketWatchAlertRequest.value == request) {
+                        pendingMarketWatchAlertRequest.value = null
+                    }
+                    if (MarketWatchAlertRequest.fromIntent(intent) == request) {
+                        intent.action = null
+                        intent.data = null
+                        intent.replaceExtras(null)
+                    }
+                },
             )
         }
     }
@@ -57,11 +71,16 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         receivePriceAlertIntent(intent)
+        receiveMarketWatchAlertIntent(intent)
     }
 
     private fun receivePriceAlertIntent(intent: Intent?) {
         if (intent?.action != PriceAlertNotifications.ACTION_OPEN_PRICE_ALERT) return
         val alertId = intent.getLongExtra(PriceAlertNotifications.EXTRA_ALERT_ID, 0L)
         if (alertId > 0L) pendingPriceAlertId.value = alertId
+    }
+
+    private fun receiveMarketWatchAlertIntent(intent: Intent?) {
+        MarketWatchAlertRequest.fromIntent(intent)?.let { pendingMarketWatchAlertRequest.value = it }
     }
 }

@@ -4,6 +4,7 @@ import com.example.folio.PortfolioCodes
 import com.example.folio.FolioApplication
 import android.Manifest
 import android.app.NotificationManager
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -82,6 +83,7 @@ import com.example.folio.R
 import com.example.folio.data.AssetDetail
 import com.example.folio.data.alert.PriceAlertNotifications
 import com.example.folio.data.widget.MarketKey
+import com.example.folio.data.widget.WidgetKind
 import com.example.folio.presentation.alert.LocalPriceAlertTargetCatalog
 import com.example.folio.presentation.alert.PriceAlertDetailScreen
 import com.example.folio.presentation.alert.PriceAlertEditor
@@ -108,8 +110,13 @@ import com.example.folio.presentation.components.MarketProviderIdentifierField
 import com.example.folio.presentation.components.ProviderDropdown
 import com.example.folio.presentation.design.*
 import com.example.folio.presentation.icons.FolioIcons
+import com.example.folio.presentation.widget.MarketWatchAlertRequest
+import com.example.folio.presentation.widget.MarketWatchAlertRouteResolution
 import com.example.folio.presentation.widget.WidgetManagementScreen
 import com.example.folio.presentation.widget.WidgetUpdateCoordinator
+import com.example.folio.presentation.widget.resolveMarketWatchAlertRoute
+import com.example.folio.presentation.widget.resolveWidgetKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -276,6 +283,8 @@ fun PortfolioApp(
     themePreferences: ThemePreferences,
     notificationAlertId: StateFlow<Long?> = MutableStateFlow(null),
     onNotificationAlertHandled: (Long) -> Unit = {},
+    marketWatchAlertRequest: StateFlow<MarketWatchAlertRequest?> = MutableStateFlow(null),
+    onMarketWatchAlertHandled: (MarketWatchAlertRequest) -> Unit = {},
 ) {
     var theme by remember { mutableStateOf(themePreferences.current()) }
     val context = LocalContext.current
@@ -311,6 +320,7 @@ fun PortfolioApp(
         }
     }
     val pendingNotificationAlertId by notificationAlertId.collectAsStateWithLifecycle()
+    val pendingMarketWatchAlertRequest by marketWatchAlertRequest.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(context) {
         priceAlertsViewModel.updateNotificationAccess(
@@ -330,6 +340,7 @@ fun PortfolioApp(
     }
     val navigationController = rememberNavController()
     val snackbarHost = remember { SnackbarHostState() }
+    val marketWatchAlertFeedbackScope = rememberCoroutineScope()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val retryLabel = stringResource(R.string.retry)
     LaunchedEffect(error) {
@@ -349,6 +360,46 @@ fun PortfolioApp(
             launchSingleTop = true
         }
         onNotificationAlertHandled(alertId)
+    }
+    LaunchedEffect(pendingMarketWatchAlertRequest) {
+        val request = pendingMarketWatchAlertRequest ?: return@LaunchedEffect
+        val configuration = try {
+            application.widgetRepository.configuration(request.appWidgetId)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            null
+        }
+        val widgetProvider = runCatching {
+            AppWidgetManager.getInstance(context).getAppWidgetInfo(request.appWidgetId)?.provider
+        }.getOrNull()
+        val widgetKind = widgetProvider?.let { provider ->
+            resolveWidgetKind(context.packageName, provider.packageName, provider.className)
+        }
+        val resolution = if (widgetKind == WidgetKind.ASSET_PRICE) {
+            resolveMarketWatchAlertRoute(request, configuration)
+        } else {
+            MarketWatchAlertRouteResolution.Changed
+        }
+
+        navigationController.navigate(PriceAlertDestination.List.route) {
+            popUpTo("dashboard")
+            launchSingleTop = true
+        }
+        when (resolution) {
+            is MarketWatchAlertRouteResolution.OpenEditor -> {
+                navigationController.navigate(PriceAlertDestination.New(resolution.targetIdentity).route) {
+                    launchSingleTop = true
+                }
+            }
+
+            MarketWatchAlertRouteResolution.Changed -> {
+                marketWatchAlertFeedbackScope.launch {
+                    snackbarHost.showSnackbar(context.getString(R.string.price_alert_source_changed_message))
+                }
+            }
+        }
+        onMarketWatchAlertHandled(request)
     }
     val entry by navigationController.currentBackStackEntryAsState()
     val currentRoute = entry?.destination?.route ?: "dashboard"
