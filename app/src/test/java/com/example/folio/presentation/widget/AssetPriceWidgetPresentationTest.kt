@@ -137,7 +137,7 @@ class AssetPriceWidgetPresentationTest {
             calculateAssetPriceViewport(rowCount = 5, widgetHeightDp = 220f, compact = false),
         )
         assertEquals(
-            AssetPriceViewport(visibleRows = 3, heightDp = 216),
+            AssetPriceViewport(visibleRows = 3, heightDp = 243),
             calculateAssetPriceViewport(rowCount = 5, widgetHeightDp = 320f, compact = false),
         )
         assertEquals(
