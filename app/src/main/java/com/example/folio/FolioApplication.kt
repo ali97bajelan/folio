@@ -3,6 +3,7 @@ package com.example.folio
 import android.app.Application
 import androidx.room.Room
 import com.example.folio.data.PortfolioRepository
+import com.example.folio.data.alert.PriceAlertRepository
 import com.example.folio.data.local.MIGRATION_3_4
 import com.example.folio.data.local.MIGRATION_4_5
 import com.example.folio.data.local.MIGRATION_5_6
@@ -11,6 +12,7 @@ import com.example.folio.data.local.MIGRATION_7_8
 import com.example.folio.data.local.MIGRATION_8_9
 import com.example.folio.data.local.MIGRATION_9_10
 import com.example.folio.data.local.MIGRATION_10_11
+import com.example.folio.data.local.MIGRATION_11_12
 import com.example.folio.data.local.PortfolioDatabase
 import com.example.folio.data.network.MarketRefreshOperation
 import com.example.folio.data.widget.WidgetRepository
@@ -37,6 +39,7 @@ class FolioApplication : Application() {
                 MIGRATION_8_9,
                 MIGRATION_9_10,
                 MIGRATION_10_11,
+                MIGRATION_11_12,
             )
             .build()
     }
@@ -49,6 +52,7 @@ class FolioApplication : Application() {
     }
     val widgetRepository: WidgetRepository by lazy { WidgetRepository(database.widgetDao()) }
     val widgetSnapshotRepository: WidgetSnapshotRepository by lazy { WidgetSnapshotRepository(database) }
+    val priceAlertRepository: PriceAlertRepository by lazy { PriceAlertRepository(database.alertDao()) }
     val marketRefreshOperation: MarketRefreshOperation by lazy {
         MarketRefreshOperation(
             database = database,

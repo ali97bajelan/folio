@@ -16,7 +16,7 @@
 
 ## Progress
 
-- [ ] PA01 — Persistence and migration
+- [x] PA01 — Persistence and migration
 - [ ] PA02 — Quote and formula evaluation
 - [ ] PA03 — Background checks and notifications
 - [ ] PA04 — App editor and alert management

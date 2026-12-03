@@ -1,6 +1,10 @@
 package com.example.folio.data.local
 
 import com.example.folio.PortfolioCodes
+import com.example.folio.data.alert.PriceAlertDao
+import com.example.folio.data.alert.PriceAlertEntity
+import com.example.folio.data.alert.PriceAlertFormulaOperandEntity
+import com.example.folio.data.alert.PriceAlertTriggerEventEntity
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -287,9 +291,97 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
     }
 }
 
-@Database(entities = [TagEntity::class, LocationEntity::class, AssetEntity::class, AssetTagCrossRef::class, TransactionEntity::class, AssetPriceEntity::class, AssetValuationEntity::class, PortfolioSnapshotEntity::class, ProviderRefreshEntity::class, WidgetConfigurationEntity::class, WidgetMarketSelectionEntity::class, WidgetFormulaItemEntity::class, WidgetFormulaOperandEntity::class, WidgetQuoteEntity::class], version = 11, exportSchema = true)
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            """CREATE TABLE IF NOT EXISTS `price_alert` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `revision` INTEGER NOT NULL,
+                `status` TEXT NOT NULL,
+                `condition` TEXT NOT NULL,
+                `threshold` TEXT NOT NULL,
+                `target_kind` TEXT NOT NULL,
+                `target_identity` TEXT NOT NULL,
+                `open_key` TEXT,
+                `provider` TEXT,
+                `provider_symbol` TEXT,
+                `expected_currency` TEXT,
+                `display_name` TEXT NOT NULL,
+                `symbol` TEXT,
+                `asset_type` TEXT,
+                `expression_identity` TEXT,
+                `expression` TEXT,
+                `created_at` INTEGER NOT NULL,
+                `updated_at` INTEGER NOT NULL
+            )""".trimIndent(),
+        )
+        database.execSQL("CREATE UNIQUE INDEX index_price_alert_open_key ON price_alert(open_key)")
+        database.execSQL("CREATE INDEX index_price_alert_status_updated_at ON price_alert(status, updated_at)")
+        database.execSQL("CREATE INDEX index_price_alert_target_identity ON price_alert(target_identity)")
+        database.execSQL(
+            """CREATE TABLE IF NOT EXISTS `price_alert_formula_operand` (
+                `alert_id` INTEGER NOT NULL,
+                `slot` INTEGER NOT NULL,
+                `provider` TEXT NOT NULL,
+                `provider_symbol` TEXT NOT NULL,
+                `display_name` TEXT NOT NULL,
+                `symbol` TEXT NOT NULL,
+                `asset_type` TEXT NOT NULL,
+                PRIMARY KEY(`alert_id`, `slot`),
+                FOREIGN KEY(`alert_id`) REFERENCES `price_alert`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+            )""".trimIndent(),
+        )
+        database.execSQL(
+            "CREATE INDEX index_price_alert_formula_operand_provider_provider_symbol ON price_alert_formula_operand(provider, provider_symbol)",
+        )
+        database.execSQL(
+            """CREATE TABLE IF NOT EXISTS `price_alert_trigger_event` (
+                `alert_id` INTEGER NOT NULL,
+                `original_revision` INTEGER NOT NULL,
+                `observed_value` TEXT NOT NULL,
+                `target_value` TEXT NOT NULL,
+                `unit` TEXT NOT NULL,
+                `quote_at` INTEGER NOT NULL,
+                `triggered_at` INTEGER NOT NULL,
+                `delivery_status` TEXT NOT NULL,
+                PRIMARY KEY(`alert_id`),
+                FOREIGN KEY(`alert_id`) REFERENCES `price_alert`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+            )""".trimIndent(),
+        )
+        database.execSQL(
+            "CREATE INDEX index_price_alert_trigger_event_delivery_status_triggered_at ON price_alert_trigger_event(delivery_status, triggered_at)",
+        )
+    }
+}
+
+@Database(
+    entities = [
+        TagEntity::class,
+        LocationEntity::class,
+        AssetEntity::class,
+        AssetTagCrossRef::class,
+        TransactionEntity::class,
+        AssetPriceEntity::class,
+        AssetValuationEntity::class,
+        PortfolioSnapshotEntity::class,
+        ProviderRefreshEntity::class,
+        WidgetConfigurationEntity::class,
+        WidgetMarketSelectionEntity::class,
+        WidgetFormulaItemEntity::class,
+        WidgetFormulaOperandEntity::class,
+        WidgetQuoteEntity::class,
+        PriceAlertEntity::class,
+        PriceAlertFormulaOperandEntity::class,
+        PriceAlertTriggerEventEntity::class,
+    ],
+    version = 12,
+    exportSchema = true,
+)
 @TypeConverters(DbConverters::class)
 abstract class PortfolioDatabase : RoomDatabase() {
     abstract fun dao(): PortfolioDao
     abstract fun widgetDao(): WidgetDao
+    abstract fun alertDao(): PriceAlertDao
 }
