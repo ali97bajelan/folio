@@ -72,6 +72,10 @@ class PriceRefreshWorker(
             )
         }
 
+        /** Keeps an edited or resumed alert revision in the shared refresh queue. */
+        fun refreshAfterAlertRulesChanged(context: Context): Operation =
+            refreshAfterConfigurationSaved(context)
+
         private fun networkConstraints() = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()

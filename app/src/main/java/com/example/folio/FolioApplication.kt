@@ -13,8 +13,12 @@ import com.example.folio.data.local.MIGRATION_8_9
 import com.example.folio.data.local.MIGRATION_9_10
 import com.example.folio.data.local.MIGRATION_10_11
 import com.example.folio.data.local.MIGRATION_11_12
+import com.example.folio.data.local.MIGRATION_12_13
 import com.example.folio.data.local.PortfolioDatabase
 import com.example.folio.data.network.MarketRefreshOperation
+import com.example.folio.data.alert.PriceAlertNotificationGatewayImpl
+import com.example.folio.data.alert.PriceAlertNotifications
+import com.example.folio.data.alert.PriceAlertScheduler
 import com.example.folio.data.widget.WidgetRepository
 import com.example.folio.data.widget.WidgetSnapshotRepository
 import com.example.folio.presentation.widget.WidgetRefreshScheduler
@@ -40,6 +44,7 @@ class FolioApplication : Application() {
                 MIGRATION_9_10,
                 MIGRATION_10_11,
                 MIGRATION_11_12,
+                MIGRATION_12_13,
             )
             .build()
     }
@@ -52,13 +57,33 @@ class FolioApplication : Application() {
     }
     val widgetRepository: WidgetRepository by lazy { WidgetRepository(database.widgetDao()) }
     val widgetSnapshotRepository: WidgetSnapshotRepository by lazy { WidgetSnapshotRepository(database) }
-    val priceAlertRepository: PriceAlertRepository by lazy { PriceAlertRepository(database.alertDao()) }
+    val priceAlertRepository: PriceAlertRepository by lazy {
+        PriceAlertRepository(
+            dao = database.alertDao(),
+            onRulesChanged = { PriceAlertScheduler.onRulesChanged(this@FolioApplication) },
+        )
+    }
+    val priceAlertNotifications: PriceAlertNotifications by lazy {
+        PriceAlertNotifications(
+            store = priceAlertRepository,
+            gateway = PriceAlertNotificationGatewayImpl(this),
+        )
+    }
     val marketRefreshOperation: MarketRefreshOperation by lazy {
         MarketRefreshOperation(
             database = database,
             widgetRepository = widgetRepository,
             invalidateWidgets = { WidgetUpdateCoordinator.invalidateAll(this@FolioApplication) },
+            priceAlertRepository = priceAlertRepository,
+            onAlertTriggered = { PriceAlertNotifications.enqueuePendingDelivery(this@FolioApplication) },
         )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        applicationScope.launch {
+            PriceAlertScheduler.reconcile(this@FolioApplication)
+        }
     }
 
     fun requestWidgetInvalidation() {

@@ -25,6 +25,7 @@ enum class AlertObservationWaitReason {
     INVALID_TARGET,
     INVALID_FORMULA,
     DIVISION_BY_ZERO,
+    OUT_OF_ORDER_SAMPLE,
 }
 
 sealed interface AlertObservationResult {
@@ -38,6 +39,19 @@ sealed interface AlertObservationResult {
         val reason: AlertObservationWaitReason,
         val markets: List<MarketKey> = emptyList(),
     ) : AlertObservationResult
+}
+
+internal fun rejectOutOfOrderAlertObservation(
+    result: AlertObservationResult,
+    previousCheck: PriceAlertCheck?,
+): AlertObservationResult {
+    val incoming = result as? AlertObservationResult.Ready ?: return result
+    val previousQuoteAt = previousCheck?.observation?.quoteAt ?: return result
+    return if (incoming.quoteAt.isBefore(previousQuoteAt)) {
+        AlertObservationResult.Waiting(AlertObservationWaitReason.OUT_OF_ORDER_SAMPLE)
+    } else {
+        result
+    }
 }
 
 /** Evaluates only successful, fresh samples from the caller's current refresh. */

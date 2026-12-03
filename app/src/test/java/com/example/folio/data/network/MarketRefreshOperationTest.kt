@@ -2,6 +2,16 @@ package com.example.folio.data.network
 
 import com.example.folio.PortfolioCodes
 import com.example.folio.data.local.AssetEntity
+import com.example.folio.data.alert.AlertObservationResult
+import com.example.folio.data.alert.AlertObservationWaitReason
+import com.example.folio.data.alert.PriceAlert
+import com.example.folio.data.alert.PriceAlertCheck
+import com.example.folio.data.alert.PriceAlertCondition
+import com.example.folio.data.alert.PriceAlertEvaluator
+import com.example.folio.data.alert.PriceAlertOperand
+import com.example.folio.data.alert.PriceAlertStatus
+import com.example.folio.data.alert.PriceAlertTarget
+import com.example.folio.data.alert.rejectOutOfOrderAlertObservation
 import com.example.folio.data.widget.MarketKey
 import com.example.folio.data.widget.MarketSelection
 import com.example.folio.data.widget.QuoteStatus
@@ -327,6 +337,145 @@ class MarketRefreshOperationTest {
         assertFalse(requiresGlobalWidgetReconciliation(WidgetLifecycleAction.DELETE))
         assertTrue(requiresGlobalWidgetReconciliation(WidgetLifecycleAction.RECONCILE))
     }
+
+    @Test
+    fun alert_inputs_share_and_deduplicate_the_existing_refresh_batch() {
+        val key = MarketKey(PortfolioCodes.NOBITEX, "BTC-USDT")
+        val targets = buildMarketRefreshTargets(
+            activeAssets = listOf(marketAsset(1, "BTC", PortfolioCodes.NOBITEX, "BTCUSDT")),
+            configurations = listOf(priceWidget(11, PortfolioCodes.NOBITEX, "BTCUSDT")),
+            quoteClient = MarketQuoteClient(),
+            enabledAlerts = listOf(marketAlert(21)),
+        )
+
+        assertEquals(setOf(key), targets.requestedKeys)
+    }
+
+    @Test
+    fun market_and_formula_alerts_refresh_without_holdings_or_widgets() {
+        val bitcoin = marketAlert(22)
+        val formula = bitcoin.copy(
+            id = 23,
+            target = PriceAlertTarget.Formula(
+                displayName = "Bitcoin / Ether",
+                expression = "@1 / @2",
+                operands = listOf(
+                    PriceAlertOperand(
+                        key = MarketKey(PortfolioCodes.NOBITEX, "BTCUSDT"),
+                        displayName = "Bitcoin",
+                        symbol = "BTC",
+                        assetType = PortfolioCodes.CRYPTO,
+                    ),
+                    PriceAlertOperand(
+                        key = MarketKey(PortfolioCodes.NOBITEX, "ETH-USDT"),
+                        displayName = "Ethereum",
+                        symbol = "ETH",
+                        assetType = PortfolioCodes.CRYPTO,
+                    ),
+                ),
+            ),
+        )
+        val targets = buildMarketRefreshTargets(
+            activeAssets = emptyList(),
+            configurations = emptyList(),
+            quoteClient = MarketQuoteClient(),
+            enabledAlerts = listOf(bitcoin, formula),
+        )
+
+        assertEquals(
+            setOf(
+                MarketKey(PortfolioCodes.NOBITEX, "BTC-USDT"),
+                MarketKey(PortfolioCodes.NOBITEX, "ETH-USDT"),
+            ),
+            targets.requestedKeys,
+        )
+    }
+
+    @Test
+    fun missing_and_failed_refresh_results_do_not_create_usable_alert_prices() {
+        val alert = marketAlert(23)
+        val emptySamples = alertSamplesForRefresh(emptyMap(), attemptedAt, completedAt)
+        val key = MarketKey(PortfolioCodes.NOBITEX, "BTC-USDT")
+        val failedSamples = alertSamplesForRefresh(
+            mapOf(key to Result.failure(PricingException.Unavailable("offline"))),
+            attemptedAt,
+            completedAt,
+        )
+
+        assertEquals(
+            AlertObservationWaitReason.MISSING_SAMPLE,
+            (PriceAlertEvaluator.observe(alert.target, emptySamples, completedAt) as AlertObservationResult.Waiting).reason,
+        )
+        assertEquals(QuoteStatus.FAILED, failedSamples.getValue(key).status)
+        assertEquals(
+            AlertObservationWaitReason.QUOTE_FAILED,
+            (PriceAlertEvaluator.observe(alert.target, failedSamples, completedAt) as AlertObservationResult.Waiting).reason,
+        )
+    }
+
+    @Test
+    fun superseded_or_paused_alert_revisions_are_removed_from_a_refresh_snapshot() {
+        val captured = marketAlert(id = 24, revision = 4)
+        val edited = marketAlert(id = 24, revision = 5)
+        val paused = marketAlert(id = 24, revision = 4, status = PriceAlertStatus.PAUSED)
+
+        assertEquals(
+            listOf(captured),
+            currentEnabledAlertSnapshots(listOf(captured), listOf(captured)),
+        )
+        assertTrue(currentEnabledAlertSnapshots(listOf(captured), listOf(edited)).isEmpty())
+        assertTrue(currentEnabledAlertSnapshots(listOf(captured), listOf(paused)).isEmpty())
+    }
+
+    @Test
+    fun older_alert_observations_cannot_replace_the_latest_observation() {
+        val quoteAt = completedAt.minusSeconds(10)
+        val previousCheck = PriceAlertCheck(
+            revision = 5,
+            checkedAt = completedAt,
+            succeeded = true,
+            observation = AlertObservationResult.Ready(
+                value = BigDecimal("101"),
+                unit = PortfolioCodes.USDT,
+                quoteAt = quoteAt,
+            ),
+        )
+        val delayed = AlertObservationResult.Ready(
+            value = BigDecimal("99"),
+            unit = PortfolioCodes.USDT,
+            quoteAt = quoteAt.minusSeconds(1),
+        )
+
+        val guarded = rejectOutOfOrderAlertObservation(delayed, previousCheck)
+
+        assertEquals(
+            AlertObservationWaitReason.OUT_OF_ORDER_SAMPLE,
+            (guarded as AlertObservationResult.Waiting).reason,
+        )
+    }
+
+    private fun marketAlert(
+        id: Long,
+        revision: Long = 1,
+        status: PriceAlertStatus = PriceAlertStatus.ENABLED,
+        lastCheck: PriceAlertCheck? = null,
+    ) = PriceAlert(
+        id = id,
+        revision = revision,
+        status = status,
+        target = PriceAlertTarget.Market(
+            key = MarketKey(PortfolioCodes.NOBITEX, "BTCUSDT"),
+            expectedCurrency = PortfolioCodes.USDT,
+            displayName = "Bitcoin",
+            symbol = "BTC",
+            assetType = PortfolioCodes.CRYPTO,
+        ),
+        condition = PriceAlertCondition.AT_OR_ABOVE,
+        threshold = BigDecimal("100"),
+        createdAt = attemptedAt,
+        updatedAt = attemptedAt,
+        lastCheck = lastCheck,
+    )
 
     private fun marketAsset(
         id: Long,

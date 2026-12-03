@@ -18,7 +18,7 @@
 
 - [x] PA01 — Persistence and migration
 - [x] PA02 — Quote and formula evaluation
-- [ ] PA03 — Background checks and notifications
+- [x] PA03 — Background checks and notifications
 - [ ] PA04 — App editor and alert management
 - [ ] PA05 — Market Watch entry points
 - [ ] PA06 — Host verification

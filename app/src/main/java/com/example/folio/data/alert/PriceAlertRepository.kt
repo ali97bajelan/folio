@@ -8,12 +8,16 @@ import java.time.Instant
 class PriceAlertRepository(
     private val dao: PriceAlertDao,
     private val clock: () -> Instant = { Instant.now() },
-) {
+    private val onRulesChanged: () -> Unit = {},
+) : PriceAlertDeliveryStore {
     fun observeAlerts(): Flow<List<PriceAlert>> =
         dao.observeAlerts().map { alerts -> alerts.map(PriceAlertWithRelations::toModel) }
 
     suspend fun enabledAlerts(): List<PriceAlert> =
         dao.enabledAlerts().map(PriceAlertWithRelations::toModel)
+
+    override suspend fun alert(alertId: Long): PriceAlert? =
+        dao.alertWithRelations(alertId)?.toModel()
 
     suspend fun save(draft: PriceAlertDraft): SaveAlertResult {
         val timestamp = clock()
@@ -43,7 +47,7 @@ class PriceAlertRepository(
             createdAt = timestamp,
             updatedAt = timestamp,
         )
-        return when (
+        val saved = when (
             val result = dao.saveAlert(
                 candidate = candidate,
                 formulaOperands = targetFields.formulaOperands,
@@ -55,6 +59,8 @@ class PriceAlertRepository(
             is PriceAlertSaveStorageResult.Conflict ->
                 SaveAlertResult.Conflict(result.current?.toModel())
         }
+        if (saved is SaveAlertResult.Saved) notifyRulesChanged()
+        return saved
     }
 
     suspend fun pause(id: Long, expectedRevision: Long): Boolean =
@@ -66,7 +72,9 @@ class PriceAlertRepository(
     suspend fun delete(id: Long, expectedRevision: Long): Boolean {
         require(id > 0) { "Alert id must be positive." }
         require(expectedRevision > 0) { "Expected revision must be positive." }
-        return dao.deleteIfRevisionMatches(id, expectedRevision) == 1
+        val deleted = dao.deleteIfRevisionMatches(id, expectedRevision) == 1
+        if (deleted) notifyRulesChanged()
+        return deleted
     }
 
     suspend fun claimTrigger(
@@ -79,10 +87,10 @@ class PriceAlertRepository(
         return dao.claimTrigger(id, revision, observation)
     }
 
-    suspend fun pendingTriggerEvents(): List<PriceAlertTriggerEvent> =
+    override suspend fun pendingTriggerEvents(): List<PriceAlertTriggerEvent> =
         dao.pendingTriggerEvents().map(PriceAlertTriggerEventEntity::toModel)
 
-    suspend fun updateDeliveryStatus(
+    override suspend fun updateDeliveryStatus(
         alertId: Long,
         deliveryStatus: PriceAlertDeliveryStatus,
     ): Boolean {
@@ -93,6 +101,17 @@ class PriceAlertRepository(
         return dao.updateTriggerDeliveryStatus(alertId, deliveryStatus.name) == 1
     }
 
+    suspend fun recordCheck(
+        id: Long,
+        revision: Long,
+        result: AlertObservationResult,
+        checkedAt: Instant,
+    ): Boolean {
+        require(id > 0) { "Alert id must be positive." }
+        require(revision > 0) { "Alert revision must be positive." }
+        return dao.recordCheck(id, revision, result, checkedAt)
+    }
+
     private suspend fun transition(
         id: Long,
         expectedRevision: Long,
@@ -101,13 +120,19 @@ class PriceAlertRepository(
     ): Boolean {
         require(id > 0) { "Alert id must be positive." }
         require(expectedRevision > 0) { "Expected revision must be positive." }
-        return dao.transitionStatus(
+        val changed = dao.transitionStatus(
             id = id,
             expectedRevision = expectedRevision,
             fromStatus = from.name,
             toStatus = to.name,
             updatedAt = clock(),
         ) == 1
+        if (changed) notifyRulesChanged()
+        return changed
+    }
+
+    private fun notifyRulesChanged() {
+        runCatching(onRulesChanged)
     }
 }
 
@@ -204,6 +229,7 @@ private fun PriceAlertWithRelations.toModel(): PriceAlert {
         createdAt = alert.createdAt,
         updatedAt = alert.updatedAt,
         triggerEvent = triggerEvent?.toModel(),
+        lastCheck = alert.toCheck(),
     )
 }
 

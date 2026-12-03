@@ -110,6 +110,15 @@ data class PriceAlertDraft(
     }
 }
 
+data class PriceAlertCheck(
+    val revision: Long,
+    val checkedAt: Instant,
+    val succeeded: Boolean,
+    /** Most recent accepted observation, retained when a later refresh is waiting. */
+    val observation: AlertObservationResult.Ready? = null,
+    val waitReason: AlertObservationWaitReason? = null,
+)
+
 data class PriceAlert(
     val id: Long,
     val revision: Long,
@@ -120,6 +129,7 @@ data class PriceAlert(
     val createdAt: Instant,
     val updatedAt: Instant,
     val triggerEvent: PriceAlertTriggerEvent? = null,
+    val lastCheck: PriceAlertCheck? = null,
 )
 
 data class AlertObservation(

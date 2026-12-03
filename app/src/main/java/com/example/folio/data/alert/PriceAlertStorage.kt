@@ -43,7 +43,39 @@ data class PriceAlertEntity(
     val expression: String?,
     @ColumnInfo(name = "created_at") val createdAt: Instant,
     @ColumnInfo(name = "updated_at") val updatedAt: Instant,
+    @ColumnInfo(name = "last_checked_revision") val lastCheckedRevision: Long? = null,
+    @ColumnInfo(name = "last_checked_at") val lastCheckedAt: Instant? = null,
+    @ColumnInfo(name = "last_check_succeeded", defaultValue = "0") val lastCheckSucceeded: Boolean = false,
+    @ColumnInfo(name = "last_wait_reason") val lastWaitReason: String? = null,
+    @ColumnInfo(name = "last_observed_value") val lastObservedValue: BigDecimal? = null,
+    @ColumnInfo(name = "last_observed_unit") val lastObservedUnit: String? = null,
+    @ColumnInfo(name = "last_quote_at") val lastQuoteAt: Instant? = null,
 )
+
+internal fun PriceAlertEntity.toCheck(): PriceAlertCheck? {
+    val revision = lastCheckedRevision ?: return null
+    val checkedAt = lastCheckedAt ?: return null
+    val observation = if (
+        lastObservedValue != null &&
+        lastObservedUnit != null &&
+        lastQuoteAt != null
+    ) {
+        AlertObservationResult.Ready(
+            value = lastObservedValue,
+            unit = lastObservedUnit,
+            quoteAt = lastQuoteAt,
+        )
+    } else {
+        null
+    }
+    return PriceAlertCheck(
+        revision = revision,
+        checkedAt = checkedAt,
+        succeeded = lastCheckSucceeded,
+        observation = observation,
+        waitReason = lastWaitReason?.let(AlertObservationWaitReason::valueOf),
+    )
+}
 
 @Entity(
     tableName = "price_alert_formula_operand",
@@ -129,6 +161,26 @@ interface PriceAlertDao {
     @Query("SELECT * FROM price_alert WHERE open_key = :openKey")
     suspend fun alertEntityByOpenKey(openKey: String): PriceAlertEntity?
 
+    @Query(
+        """UPDATE price_alert
+            SET last_checked_revision = :revision, last_checked_at = :checkedAt,
+                last_check_succeeded = :succeeded, last_wait_reason = :waitReason,
+                last_observed_value = :observedValue, last_observed_unit = :observedUnit,
+                last_quote_at = :quoteAt
+            WHERE id = :id AND revision = :expectedRevision AND status = 'ENABLED'""",
+    )
+    suspend fun updateCheckIfCurrent(
+        id: Long,
+        expectedRevision: Long,
+        revision: Long,
+        checkedAt: Instant,
+        succeeded: Boolean,
+        waitReason: String?,
+        observedValue: BigDecimal?,
+        observedUnit: String?,
+        quoteAt: Instant?,
+    ): Int
+
     @Insert
     suspend fun insertAlert(alert: PriceAlertEntity): Long
 
@@ -159,10 +211,20 @@ interface PriceAlertDao {
 
     @Query(
         """UPDATE price_alert
-            SET status = 'TRIGGERED', revision = revision + 1, open_key = NULL, updated_at = :updatedAt
+            SET status = 'TRIGGERED', revision = revision + 1, open_key = NULL, updated_at = :updatedAt,
+                last_checked_revision = :expectedRevision, last_checked_at = :updatedAt,
+                last_check_succeeded = 1, last_wait_reason = NULL,
+                last_observed_value = :observedValue, last_observed_unit = :unit, last_quote_at = :quoteAt
             WHERE id = :id AND revision = :expectedRevision AND status = 'ENABLED'""",
     )
-    suspend fun markTriggered(id: Long, expectedRevision: Long, updatedAt: Instant): Int
+    suspend fun markTriggered(
+        id: Long,
+        expectedRevision: Long,
+        updatedAt: Instant,
+        observedValue: BigDecimal,
+        unit: String,
+        quoteAt: Instant,
+    ): Int
 
     @Insert
     suspend fun insertTriggerEvent(event: PriceAlertTriggerEventEntity)
@@ -225,6 +287,26 @@ interface PriceAlertDao {
                 revision = current.revision + 1,
                 status = current.status,
                 createdAt = current.createdAt,
+                lastCheckedRevision = current.lastCheckedRevision.takeIf {
+                    current.targetIdentity == candidate.targetIdentity
+                },
+                lastCheckedAt = current.lastCheckedAt.takeIf {
+                    current.targetIdentity == candidate.targetIdentity
+                },
+                lastCheckSucceeded = current.lastCheckSucceeded &&
+                    current.targetIdentity == candidate.targetIdentity,
+                lastWaitReason = current.lastWaitReason.takeIf {
+                    current.targetIdentity == candidate.targetIdentity
+                },
+                lastObservedValue = current.lastObservedValue.takeIf {
+                    current.targetIdentity == candidate.targetIdentity
+                },
+                lastObservedUnit = current.lastObservedUnit.takeIf {
+                    current.targetIdentity == candidate.targetIdentity
+                },
+                lastQuoteAt = current.lastQuoteAt.takeIf {
+                    current.targetIdentity == candidate.targetIdentity
+                },
             )
             updateAlert(updated)
             clearFormulaOperands(current.id)
@@ -234,6 +316,34 @@ interface PriceAlertDao {
             current.id
         }
         return PriceAlertSaveStorageResult.Saved(requireNotNull(alertWithRelations(alertId)))
+    }
+
+    @Transaction
+    suspend fun recordCheck(
+        id: Long,
+        expectedRevision: Long,
+        result: AlertObservationResult,
+        checkedAt: Instant,
+    ): Boolean {
+        val current = alertEntity(id) ?: return false
+        if (current.status != PriceAlertStatus.ENABLED.name || current.revision != expectedRevision) {
+            return false
+        }
+
+        val orderedResult = rejectOutOfOrderAlertObservation(result, current.toCheck())
+        val ready = orderedResult as? AlertObservationResult.Ready
+        val waiting = orderedResult as? AlertObservationResult.Waiting
+        return updateCheckIfCurrent(
+            id = id,
+            expectedRevision = expectedRevision,
+            revision = expectedRevision,
+            checkedAt = checkedAt,
+            succeeded = ready != null,
+            waitReason = waiting?.reason?.name,
+            observedValue = ready?.value ?: current.lastObservedValue,
+            observedUnit = ready?.unit ?: current.lastObservedUnit,
+            quoteAt = ready?.quoteAt ?: current.lastQuoteAt,
+        ) == 1
     }
 
     @Transaction
@@ -247,8 +357,16 @@ interface PriceAlertDao {
             return false
         }
         if (triggerEvent(id) != null) return false
+        if (current.lastQuoteAt?.isAfter(observation.quoteAt) == true) return false
 
-        val updatedRows = markTriggered(id, expectedRevision, observation.triggeredAt)
+        val updatedRows = markTriggered(
+            id = id,
+            expectedRevision = expectedRevision,
+            updatedAt = observation.triggeredAt,
+            observedValue = observation.observedValue,
+            unit = observation.unit,
+            quoteAt = observation.quoteAt,
+        )
         if (updatedRows != 1) return false
 
         insertTriggerEvent(

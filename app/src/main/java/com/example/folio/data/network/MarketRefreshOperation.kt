@@ -2,6 +2,14 @@ package com.example.folio.data.network
 
 import androidx.room.withTransaction
 import com.example.folio.PortfolioCodes
+import com.example.folio.data.alert.AlertObservation
+import com.example.folio.data.alert.AlertObservationResult
+import com.example.folio.data.alert.PriceAlert
+import com.example.folio.data.alert.PriceAlertEvaluator
+import com.example.folio.data.alert.PriceAlertRepository
+import com.example.folio.data.alert.PriceAlertStatus
+import com.example.folio.data.alert.PriceAlertTarget
+import com.example.folio.data.alert.rejectOutOfOrderAlertObservation
 import com.example.folio.data.local.AssetEntity
 import com.example.folio.data.local.AssetPriceEntity
 import com.example.folio.data.local.AssetValuationEntity
@@ -41,6 +49,7 @@ internal fun buildMarketRefreshTargets(
     activeAssets: List<AssetEntity>,
     configurations: List<WidgetConfiguration>,
     quoteClient: MarketQuoteClient,
+    enabledAlerts: List<PriceAlert> = emptyList(),
 ): MarketRefreshTargets {
     val requestedKeys = linkedSetOf<MarketKey>()
     val portfolioMarketsByAssetId = linkedMapOf<Long, MarketKey>()
@@ -72,6 +81,20 @@ internal fun buildMarketRefreshTargets(
                 } catch (error: Exception) {
                     unsupportedWidgetSelections += token to error
                 }
+            }
+        }
+
+    enabledAlerts
+        .filter { it.status == PriceAlertStatus.ENABLED }
+        .forEach { alert ->
+            val keys = when (val target = alert.target) {
+                is PriceAlertTarget.Market -> listOf(target.key)
+                is PriceAlertTarget.Formula -> target.operands.map { it.key }
+            }
+            keys.forEach { savedKey ->
+                runCatching { quoteClient.canonicalKey(savedKey.provider, savedKey.providerSymbol) }
+                    .getOrNull()
+                    ?.let(requestedKeys::add)
             }
         }
 
@@ -131,6 +154,28 @@ internal fun widgetQuoteForAttempt(
     }
 }
 
+internal fun alertSamplesForRefresh(
+    results: Map<MarketKey, Result<PriceResult>>,
+    attemptedAt: Instant,
+    completedAt: Instant,
+): Map<MarketKey, WidgetQuote> =
+    results.mapValues { (key, result) ->
+        widgetQuoteForAttempt(key, result, attemptedAt, completedAt)
+    }
+
+internal fun currentEnabledAlertSnapshots(
+    captured: List<PriceAlert>,
+    current: List<PriceAlert>,
+): List<PriceAlert> {
+    val currentRevisions = current
+        .filter { it.status == PriceAlertStatus.ENABLED }
+        .associate { it.id to it.revision }
+    return captured.filter { alert ->
+        alert.status == PriceAlertStatus.ENABLED &&
+            currentRevisions[alert.id] == alert.revision
+    }
+}
+
 internal fun shouldSchedulePeriodicRefresh(installedWidgetIds: Set<Int>): Boolean =
     installedWidgetIds.isNotEmpty()
 
@@ -143,11 +188,14 @@ class MarketRefreshOperation(
     private val widgetRepository: WidgetRepository,
     private val quoteClient: MarketQuoteClient = MarketQuoteClient(),
     private val invalidateWidgets: suspend () -> Unit = {},
+    private val priceAlertRepository: PriceAlertRepository? = null,
+    private val onAlertTriggered: () -> Unit = {},
 ) {
     private val dao = database.dao()
     private val refreshMutex = Mutex()
 
     suspend fun refresh() = refreshMutex.withLock {
+        val enabledAlertsAtStart = priceAlertRepository?.enabledAlerts().orEmpty()
         val activeAssets = dao.activeAssets()
         val marketAssets = activeAssets.filter {
             it.pricingMode == PortfolioCodes.MARKET &&
@@ -162,7 +210,12 @@ class MarketRefreshOperation(
             emptyList()
         }
 
-        val targets = buildMarketRefreshTargets(marketAssets, configurationsAtStart, quoteClient)
+        val targets = buildMarketRefreshTargets(
+            activeAssets = marketAssets,
+            configurations = configurationsAtStart,
+            quoteClient = quoteClient,
+            enabledAlerts = enabledAlertsAtStart,
+        )
         val conversionKey = if (allAssetsAtStart.isNotEmpty()) {
             quoteClient.canonicalKey(PortfolioCodes.NOBITEX, usdtIrtAsset().providerSymbol)
         } else {
@@ -185,6 +238,7 @@ class MarketRefreshOperation(
         val attemptedAt = Instant.now()
         val quoteResults = quoteClient.fetchAll(requestedKeys)
         val completedAt = Instant.now()
+        evaluatePriceAlerts(enabledAlertsAtStart, quoteResults, attemptedAt, completedAt)
 
         val failuresByProvider = persistPortfolioQuotes(
             assets = marketAssets,
@@ -214,6 +268,60 @@ class MarketRefreshOperation(
             throw cancellation
         } catch (_: Exception) {
             // A failed Glance update must not roll back saved market data.
+        }
+    }
+
+    private suspend fun evaluatePriceAlerts(
+        capturedAlerts: List<PriceAlert>,
+        quoteResults: Map<MarketKey, Result<PriceResult>>,
+        attemptedAt: Instant,
+        completedAt: Instant,
+    ) {
+        val repository = priceAlertRepository ?: return
+        if (capturedAlerts.isEmpty()) return
+        val currentAlerts = repository.enabledAlerts()
+        val eligibleAlerts = currentEnabledAlertSnapshots(capturedAlerts, currentAlerts)
+        if (eligibleAlerts.isEmpty()) return
+
+        val samples = alertSamplesForRefresh(quoteResults, attemptedAt, completedAt)
+        val currentById = currentAlerts.associateBy(PriceAlert::id)
+        for (alert in eligibleAlerts) {
+            val result = PriceAlertEvaluator.observe(alert.target, samples, completedAt)
+            val orderedResult = rejectOutOfOrderAlertObservation(
+                result = result,
+                previousCheck = currentById[alert.id]?.lastCheck,
+            )
+            if (orderedResult is AlertObservationResult.Ready &&
+                PriceAlertEvaluator.matches(alert.condition, orderedResult.value, alert.threshold)
+            ) {
+                val claimed = repository.claimTrigger(
+                    id = alert.id,
+                    revision = alert.revision,
+                    observation = AlertObservation(
+                        observedValue = orderedResult.value,
+                        unit = orderedResult.unit,
+                        quoteAt = orderedResult.quoteAt,
+                        triggeredAt = completedAt,
+                    ),
+                )
+                if (claimed) {
+                    runCatching(onAlertTriggered)
+                } else {
+                    repository.recordCheck(
+                        id = alert.id,
+                        revision = alert.revision,
+                        result = orderedResult,
+                        checkedAt = completedAt,
+                    )
+                }
+            } else {
+                repository.recordCheck(
+                    id = alert.id,
+                    revision = alert.revision,
+                    result = orderedResult,
+                    checkedAt = completedAt,
+                )
+            }
         }
     }
 
