@@ -22,4 +22,4 @@
 - [x] PA04 — App editor and alert management
 - [x] PA05 — Market Watch entry points
 - [x] PA06 — Host verification
-- [ ] PA07 — Emulator QA after all implementation and host verification
+- [ ] PA07 — Emulator QA after all implementation and host verification (partial API 36 run recorded in the SDD ledger; API <33 and remaining scenarios still need coverage)

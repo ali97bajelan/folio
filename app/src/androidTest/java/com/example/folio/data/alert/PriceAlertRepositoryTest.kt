@@ -129,6 +129,7 @@ class PriceAlertRepositoryTest {
 
         val target = formulaTarget("@1 * 2", "BTC value", market)
         val saved = assertSaved(repository.save(draft(target = target)))
+        val persistedTarget = target.canonicalized()
 
         widgets.save(
             WidgetConfiguration(
@@ -140,10 +141,10 @@ class PriceAlertRepositoryTest {
                 revision = 1,
             ),
         )
-        assertEquals(target, repository.enabledAlerts().single { it.id == saved.id }.target)
+        assertEquals(persistedTarget, repository.enabledAlerts().single { it.id == saved.id }.target)
 
         widgets.remove(setOf(42))
-        assertEquals(target, repository.enabledAlerts().single { it.id == saved.id }.target)
+        assertEquals(persistedTarget, repository.enabledAlerts().single { it.id == saved.id }.target)
     }
 
     @Test

@@ -82,7 +82,9 @@ class WidgetFormulaStorageTest {
             "SELECT selection_id, position, provider_symbol FROM widget_market_selection WHERE app_widget_id = 11 ORDER BY position",
         ).use { cursor ->
             assertEquals(listOf(101L, 102L), cursor.longColumn(0))
+            cursor.moveToPosition(-1)
             assertEquals(listOf(0, 1), cursor.intColumn(1))
+            cursor.moveToPosition(-1)
             assertEquals(listOf("BTCUSDT", "ETHUSDT"), cursor.stringColumn(2))
         }
         migrated.query(

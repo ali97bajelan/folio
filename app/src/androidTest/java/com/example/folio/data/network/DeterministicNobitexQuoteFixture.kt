@@ -31,7 +31,7 @@ internal class DeterministicNobitexQuoteFixture(
         val sequence = sequences[key] ?: error("No deterministic quote sequence exists for $key.")
         val index = cursors.computeIfAbsent(key) { AtomicInteger() }.getAndIncrement()
         when (val quote = sequence.getOrElse(index) { sequence.last() }) {
-            is QuoteStep.Price -> """{"stats":{"${key.providerSymbol}":{"latest":"${quote.value}","dayChange":"0"}}}"""
+            is QuoteStep.Price -> """{"stats":{"${key.providerSymbol.lowercase(Locale.ROOT)}":{"latest":"${quote.value}","dayChange":"0"}}}"""
             QuoteStep.Unavailable -> throw IOException("Deterministic quote unavailable for $key.")
         }
     }
