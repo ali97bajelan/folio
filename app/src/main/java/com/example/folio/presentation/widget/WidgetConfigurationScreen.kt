@@ -136,13 +136,12 @@ internal fun WidgetConfigurationScreen(
             !editingFormula && !addingAsset
         ) {
             Column(
-                modifier = Modifier.weight(1f)
-                    .fillMaxWidth()
+                modifier = Modifier.fillMaxWidth()
                     .padding(horizontal = FolioSpacing.large, vertical = FolioSpacing.small),
                 verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
             ) {
                 FolioCard(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     contentPadding = FolioSpacing.medium,
                 ) {
                     PriceOptions(
@@ -421,7 +420,6 @@ private fun PriceOptions(
     bounded: Boolean = false,
 ) {
     Column(
-        modifier = if (bounded) Modifier.fillMaxSize() else Modifier,
         verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
     ) {
         Text(

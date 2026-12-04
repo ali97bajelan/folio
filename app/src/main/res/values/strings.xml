@@ -368,7 +368,7 @@
     <string name="form_local_storage_note">Portfolio data is stored locally on this device.</string>
     <string name="asset_symbol_or_market">Symbol or market</string>
     <string name="widget_selected_assets">Selected assets</string>
-    <string name="widget_reorder_hint">Hold and drag an asset to change its order.</string>
+    <string name="widget_reorder_hint">Hold and drag an item to change its order.</string>
     <plurals name="widget_items_remaining">
         <item quantity="one">%1$d item remaining</item>
         <item quantity="other">%1$d items remaining</item>
