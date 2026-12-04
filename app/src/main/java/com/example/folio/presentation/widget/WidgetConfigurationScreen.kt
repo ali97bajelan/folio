@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -49,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
 import com.example.folio.PortfolioCodes
 import com.example.folio.R
@@ -131,7 +131,42 @@ internal fun WidgetConfigurationScreen(
                 },
             ),
         )
-        FolioPage(
+        if (!state.isLoading && !state.loadError && state.kind == WidgetKind.ASSET_PRICE &&
+            !editingFormula && !addingAsset
+        ) {
+            Column(
+                modifier = Modifier.weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = FolioSpacing.large, vertical = FolioSpacing.small),
+                verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+            ) {
+                FolioCard(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = FolioSpacing.medium,
+                ) {
+                    PriceOptions(
+                        state = state,
+                        onMoveItem = onMoveItem,
+                        onRemoveItem = onRemoveItem,
+                        onSetItemActive = onSetItemActive,
+                        onOpenSavedItemAlerts = onOpenSavedItemAlerts,
+                        onOpenFormulaEditor = onOpenFormulaEditor,
+                        onOpenAssetEditor = onOpenAssetEditor,
+                        bounded = true,
+                    )
+                }
+                FolioCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = FolioSpacing.medium,
+                ) {
+                    RefreshIntervalOptions(
+                        state = state,
+                        onSelectionChanged = onRefreshIntervalSelectionChanged,
+                        onCustomIntervalChanged = onCustomRefreshIntervalChanged,
+                    )
+                }
+            }
+        } else FolioPage(
             title = title,
             modifier = Modifier.weight(1f),
             showHeading = false,
@@ -376,8 +411,12 @@ private fun PriceOptions(
     onOpenSavedItemAlerts: (MarketWatchAlertRequest) -> Unit,
     onOpenFormulaEditor: (Int?) -> Unit,
     onOpenAssetEditor: () -> Unit,
+    bounded: Boolean = false,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
+    Column(
+        modifier = if (bounded) Modifier.fillMaxSize() else Modifier,
+        verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+    ) {
         Text(
             text = stringResource(R.string.widget_formula_items),
             style = MaterialTheme.typography.titleSmall,
@@ -395,6 +434,8 @@ private fun PriceOptions(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             WidgetItemList(
+                modifier = if (bounded) Modifier.weight(1f, fill = false) else Modifier,
+                bounded = bounded,
                 items = state.items,
                 savedConfiguration = state.savedConfiguration,
                 alertTargetIdentities = state.alertTargetIdentities,
@@ -474,6 +515,8 @@ private fun AssetOptions(
 
 @Composable
 private fun WidgetItemList(
+    modifier: Modifier = Modifier,
+    bounded: Boolean = false,
     items: List<WidgetConfigurationItemDraft>,
     savedConfiguration: WidgetConfiguration?,
     alertTargetIdentities: Set<String>,
@@ -484,6 +527,10 @@ private fun WidgetItemList(
     onEditFormula: (Int?) -> Unit,
 ) {
     val listState = rememberLazyListState()
+    var draggedId by remember { mutableStateOf<Long?>(null) }
+    var draggedCenterY by remember { mutableFloatStateOf(0f) }
+    val currentItems by rememberUpdatedState(items)
+    val currentOnMove by rememberUpdatedState(onMove)
     val scrollbarTrackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     val scrollbarThumbColor = MaterialTheme.colorScheme.primary
     val canScroll = listState.canScrollBackward || listState.canScrollForward
@@ -503,9 +550,10 @@ private fun WidgetItemList(
         }
     }
 
+    Column(modifier = modifier) {
     LazyColumn(
         state = listState,
-        modifier = Modifier
+        modifier = (if (bounded) Modifier.weight(1f, fill = false) else Modifier)
             .fillMaxWidth()
             .heightIn(max = 360.dp)
             .drawWithContent {
@@ -576,12 +624,54 @@ private fun WidgetItemList(
                 title,
             )
             val isFormula = row.item is WatchItem.Formula
-            val canMoveUp = index > 0 && (items[index - 1].item.isActive == row.item.isActive)
-            val canMoveDown = index < items.lastIndex && (items[index + 1].item.isActive == row.item.isActive)
-            val moveUpDescription = stringResource(R.string.widget_item_move_up, title)
-            val moveDownDescription = stringResource(R.string.widget_item_move_down, title)
+            val alertIsEligible = isEligibleMarketWatchAlertItem(row.item)
+            val alertRequest = if (alertIsEligible) {
+                marketWatchAlertRequestForSavedItem(savedConfiguration, row.item)
+            } else null
+            val alertTargetIdentity = marketWatchAlertTargetIdentity(row.item)
+            val hasPriceAlert = alertTargetIdentity != null &&
+                alertTargetIdentity in alertTargetIdentities
+            val alertState = stringResource(
+                if (hasPriceAlert) R.string.price_alert_status_set else R.string.price_alert_status_not_set,
+            )
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zIndex(if (draggedId == row.draftId) 1f else 0f)
+                    .graphicsLayer {
+                        val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == row.draftId }
+                        if (draggedId == row.draftId && info != null) {
+                            translationY = draggedCenterY - (info.offset + info.size / 2f)
+                            shadowElevation = 8.dp.toPx()
+                        }
+                    }
+                    .pointerInput(row.draftId) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == row.draftId }?.let {
+                                    draggedId = row.draftId
+                                    draggedCenterY = it.offset + it.size / 2f
+                                }
+                            },
+                            onDragEnd = { draggedId = null },
+                            onDragCancel = { draggedId = null },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                if (draggedId == row.draftId) {
+                                    draggedCenterY += amount.y
+                                    val target = listState.layoutInfo.visibleItemsInfo.firstOrNull {
+                                        draggedCenterY in it.offset.toFloat()..(it.offset + it.size).toFloat()
+                                    }?.index
+                                    val current = currentItems.indexOfFirst { it.draftId == row.draftId }
+                                    if (target != null && current >= 0 && target != current &&
+                                        currentItems.getOrNull(target)?.item?.isActive == currentItems[current].item.isActive
+                                    ) {
+                                        currentOnMove(current, target)
+                                    }
+                                }
+                            },
+                        )
+                    },
                 shape = FolioShapeTokens.medium,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.14f),
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -600,109 +690,55 @@ private fun WidgetItemList(
                             style = MaterialTheme.typography.titleMedium,
                         )
                     },
+                    trailing = {
+                        if (alertIsEligible || hasPriceAlert) {
+                            FolioIconAction(
+                                onClick = { alertRequest?.let(onOpenSavedItemAlerts) },
+                                icon = Icons.Default.Notifications,
+                                contentDescription = stringResource(R.string.price_alert_market_watch_row_action, title),
+                                modifier = Modifier.semantics { stateDescription = alertState },
+                                enabled = alertRequest != null,
+                                tint = if (hasPriceAlert) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Switch(
+                            checked = row.item.isActive,
+                            onCheckedChange = { onSetActive(row.draftId, it) },
+                            modifier = Modifier.semantics { contentDescription = switchDescription },
+                        )
+                        FolioIconAction(
+                            onClick = { onRemove(row.draftId) },
+                            icon = Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.widget_item_remove, title),
+                        )
+                    },
                     verticalPadding = FolioSpacing.extraSmall,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (row.item.isActive) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = providerText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    if (alertIsEligible && alertRequest == null) {
                         Text(
-                            text = title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (row.item.isActive) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = providerText,
+                            text = stringResource(R.string.price_alert_market_watch_save_first),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        val alertIsEligible = isEligibleMarketWatchAlertItem(row.item)
-                        val alertRequest = if (alertIsEligible) {
-                            marketWatchAlertRequestForSavedItem(
-                                configuration = savedConfiguration,
-                                item = row.item,
-                            )
-                        } else {
-                            null
-                        }
-                        val alertActionDescription = stringResource(
-                            R.string.price_alert_market_watch_row_action,
-                            title,
-                        )
-                        val alertTargetIdentity = marketWatchAlertTargetIdentity(row.item)
-                        val hasPriceAlert = alertTargetIdentity != null &&
-                            alertTargetIdentity in alertTargetIdentities
-                        val alertStateDescription = stringResource(
-                            if (hasPriceAlert) {
-                                R.string.price_alert_status_set
-                            } else {
-                                R.string.price_alert_status_not_set
-                            },
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            if (alertIsEligible || hasPriceAlert) {
-                                FolioIconAction(
-                                    onClick = { alertRequest?.let(onOpenSavedItemAlerts) },
-                                    icon = Icons.Default.Notifications,
-                                    contentDescription = alertActionDescription,
-                                    modifier = Modifier.semantics {
-                                        stateDescription = alertStateDescription
-                                    },
-                                    enabled = alertRequest != null,
-                                    tint = if (hasPriceAlert) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                )
-                            }
-                            Switch(
-                                checked = row.item.isActive,
-                                onCheckedChange = { onSetActive(row.draftId, it) },
-                                modifier = Modifier
-                                    .size(width = 52.dp, height = 32.dp)
-                                    .graphicsLayer { scaleY = 0.875f }
-                                    .semantics {
-                                        contentDescription = switchDescription
-                                    },
-                            )
-                            IconButton(
-                                onClick = { if (canMoveUp) onMove(index, index - 1) },
-                                enabled = canMoveUp,
-                                modifier = Modifier.semantics {
-                                    contentDescription = moveUpDescription
-                                },
-                            ) {
-                                ReorderArrowIcon(pointingUp = true, enabled = canMoveUp)
-                            }
-                            IconButton(
-                                onClick = { if (canMoveDown) onMove(index, index + 1) },
-                                enabled = canMoveDown,
-                                modifier = Modifier.semantics {
-                                    contentDescription = moveDownDescription
-                                },
-                            ) {
-                                ReorderArrowIcon(pointingUp = false, enabled = canMoveDown)
-                            }
-                            FolioIconAction(
-                                onClick = { onRemove(row.draftId) },
-                                icon = Icons.Default.Close,
-                                contentDescription = stringResource(R.string.widget_item_remove, title),
-                            )
-                        }
-                        if (alertIsEligible && alertRequest == null) {
-                            Text(
-                                text = stringResource(R.string.price_alert_market_watch_save_first),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
-            }
-        }
+            }}
     }
     if (canScroll) {
         Row(
@@ -719,6 +755,7 @@ private fun WidgetItemList(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
     }
 }
 
