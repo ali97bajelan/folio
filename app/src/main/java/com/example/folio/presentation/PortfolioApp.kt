@@ -409,6 +409,7 @@ fun PortfolioApp(
         "locations" -> stringResource(R.string.locations)
         "appearance-language" -> stringResource(R.string.appearance_language)
         "widgets" -> stringResource(R.string.widget_management_title)
+        "loan-calculator" -> stringResource(R.string.loan_calculator_title)
         "price-alerts" -> stringResource(R.string.price_alerts_title)
         "price-alert/new?target={target}" -> stringResource(R.string.price_alert_new)
         "price-alert/edit/{id}" -> stringResource(R.string.price_alert_edit)
@@ -502,7 +503,11 @@ fun PortfolioApp(
                         tags = { navigationController.navigate("tags") },
                         locations = { navigationController.navigate("locations") },
                         priceAlerts = { navigationController.navigate(PriceAlertDestination.List.route) },
+                        loanCalculator = { navigationController.navigate("loan-calculator") },
                     )
+                }
+                composable("loan-calculator") {
+                    LoanCalculatorScreen()
                 }
                 composable(PriceAlertDestination.List.route) {
                     PriceAlertsScreen(
@@ -3298,6 +3303,7 @@ private fun Settings(
     tags: () -> Unit,
     locations: () -> Unit,
     priceAlerts: () -> Unit,
+    loanCalculator: () -> Unit,
 ) {
     Page(stringResource(R.string.nav_more), subtitle = null, showHeading = false) {
         PanelCard(Modifier.fillMaxWidth()) {
@@ -3320,6 +3326,16 @@ private fun Settings(
             }
         }
         Spacer(Modifier.height(10.dp))
+        PanelCard(Modifier.fillMaxWidth()) {
+            FolioListRow(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = loanCalculator,
+            ) {
+                Text(stringResource(R.string.loan_calculator_entry), fontWeight = FontWeight.Bold)
+                Tiny(stringResource(R.string.loan_calculator_hint))
+            }
+        }
+        Spacer(Modifier.height(FolioSpacing.small))
         PanelCard(Modifier.fillMaxWidth()) {
             FolioListRow(
                 modifier = Modifier.fillMaxWidth(),
