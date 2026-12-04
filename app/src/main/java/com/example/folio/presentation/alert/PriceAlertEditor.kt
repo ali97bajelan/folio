@@ -1,7 +1,5 @@
 package com.example.folio.presentation.alert
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,12 +19,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.unit.dp
 import com.example.folio.R
 import com.example.folio.data.alert.AlertObservationResult
 import com.example.folio.data.alert.PriceAlertCondition
 import com.example.folio.data.alert.PriceAlertEvaluator
 import com.example.folio.data.alert.PriceAlertTarget
+import com.example.folio.presentation.design.FolioButtonRow
 import com.example.folio.presentation.design.FolioCard
 import com.example.folio.presentation.design.FolioChoiceChips
 import com.example.folio.presentation.design.FolioField
@@ -39,7 +37,6 @@ import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioMessageKind
 import com.example.folio.presentation.design.FolioSelector
 import kotlinx.coroutines.launch
-import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -289,9 +286,7 @@ fun PriceAlertEditor(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        androidx.compose.foundation.layout.Row(
-            horizontalArrangement = Arrangement.spacedBy(FolioSpacing.small),
-        ) {
+        FolioButtonRow {
             FolioSecondaryButton(
                 text = stringResource(R.string.cancel),
                 onClick = {

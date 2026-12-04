@@ -206,6 +206,18 @@ fun FolioDestructiveButton(
 }
 
 @Composable
+fun FolioButtonRow(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+        content = content,
+    )
+}
+
+@Composable
 fun FolioIconAction(
     onClick: () -> Unit,
     icon: ImageVector,

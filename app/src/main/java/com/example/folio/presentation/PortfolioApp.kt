@@ -2945,79 +2945,81 @@ private fun AssetForm(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            FolioPrimaryButton(
-                text = if (id == null) stringResource(R.string.save_asset_to_portfolio)
-                else stringResource(R.string.save),
-                onClick = {
-                    error = ""
-                    val selectedMarket = if (id == null && pricingMode == PortfolioCodes.MARKET) {
-                        addAssetMarketPicker?.state?.value?.selection
-                    } else {
-                        null
-                    }
-                    val assetSymbol = if (id == null && pricingMode == PortfolioCodes.MARKET) {
-                        val pickedMarketSymbol = searchPickedTicker
-                            ?: selectedMarket
-                                ?.takeIf {
-                                    addAssetMarketPicker?.state?.value?.selectionOrigin ==
-                                        MarketSelectionOrigin.SEARCH
-                                }
-                                ?.symbol
-                        pickedMarketSymbol
-                            ?: addAssetQueryOverride?.takeIf(String::isNotBlank)
-                                ?.trim()
-                                ?.uppercase()
-                            ?: name.trim().uppercase().replace(Regex("\\s+"), "-")
-                    } else {
-                        symbol.uppercase()
-                    }
-                    val assetProvider = selectedMarket?.key?.provider ?: provider
-                    val assetProviderSymbol = selectedMarket?.key?.providerSymbol ?: providerSymbol
-                    val asset = AssetEntity(
-                        id ?: 0,
-                        name,
-                        assetSymbol,
-                        assetType,
-                        unit,
-                        pricingMode,
-                        if (pricingMode == PortfolioCodes.MANUAL) PortfolioCodes.MANUAL else assetProvider,
-                        assetProviderSymbol,
-                        currency,
-                        active,
-                    )
-                    when {
-                        name.isBlank() -> error = nameRequired
-                        assetSymbol.isBlank() -> error = symbolRequired
-                        pricingMode == PortfolioCodes.MARKET &&
-                            (if (id == null) selectedMarket == null
-                            else assetProvider.isBlank() || assetProviderSymbol.isBlank()) -> error = marketRequired
-                        id == null -> vm.saveAssetWithOpening(
-                            asset = asset,
-                            tags = selectedTagIds.toList(),
-                            quantity = openingQuantity,
-                            averageCost = openingAverage,
-                            locationId = openingLocation.takeIf { it != 0L },
-                            onError = { error = it },
-                            done = { onDone() },
+            FolioButtonRow {
+                FolioPrimaryButton(
+                    text = if (id == null) stringResource(R.string.save_asset_to_portfolio)
+                    else stringResource(R.string.save),
+                    onClick = {
+                        error = ""
+                        val selectedMarket = if (id == null && pricingMode == PortfolioCodes.MARKET) {
+                            addAssetMarketPicker?.state?.value?.selection
+                        } else {
+                            null
+                        }
+                        val assetSymbol = if (id == null && pricingMode == PortfolioCodes.MARKET) {
+                            val pickedMarketSymbol = searchPickedTicker
+                                ?: selectedMarket
+                                    ?.takeIf {
+                                        addAssetMarketPicker?.state?.value?.selectionOrigin ==
+                                            MarketSelectionOrigin.SEARCH
+                                    }
+                                    ?.symbol
+                            pickedMarketSymbol
+                                ?: addAssetQueryOverride?.takeIf(String::isNotBlank)
+                                    ?.trim()
+                                    ?.uppercase()
+                                ?: name.trim().uppercase().replace(Regex("\\s+"), "-")
+                        } else {
+                            symbol.uppercase()
+                        }
+                        val assetProvider = selectedMarket?.key?.provider ?: provider
+                        val assetProviderSymbol = selectedMarket?.key?.providerSymbol ?: providerSymbol
+                        val asset = AssetEntity(
+                            id ?: 0,
+                            name,
+                            assetSymbol,
+                            assetType,
+                            unit,
+                            pricingMode,
+                            if (pricingMode == PortfolioCodes.MANUAL) PortfolioCodes.MANUAL else assetProvider,
+                            assetProviderSymbol,
+                            currency,
+                            active,
                         )
-                        else -> vm.saveAsset(
-                            asset,
-                            selectedTagIds.toList(),
-                            onError = { error = it },
-                            done = onDone,
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = saveEnabled,
-                leadingIcon = FolioIcons.AccountBalanceWallet,
-            )
-            FolioSecondaryButton(
-                text = stringResource(R.string.discard_changes),
-                onClick = onCancel,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isSaving,
-            )
+                        when {
+                            name.isBlank() -> error = nameRequired
+                            assetSymbol.isBlank() -> error = symbolRequired
+                            pricingMode == PortfolioCodes.MARKET &&
+                                (if (id == null) selectedMarket == null
+                                else assetProvider.isBlank() || assetProviderSymbol.isBlank()) -> error = marketRequired
+                            id == null -> vm.saveAssetWithOpening(
+                                asset = asset,
+                                tags = selectedTagIds.toList(),
+                                quantity = openingQuantity,
+                                averageCost = openingAverage,
+                                locationId = openingLocation.takeIf { it != 0L },
+                                onError = { error = it },
+                                done = { onDone() },
+                            )
+                            else -> vm.saveAsset(
+                                asset,
+                                selectedTagIds.toList(),
+                                onError = { error = it },
+                                done = onDone,
+                            )
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = saveEnabled,
+                    leadingIcon = FolioIcons.AccountBalanceWallet,
+                )
+                FolioSecondaryButton(
+                    text = stringResource(R.string.discard_changes),
+                    onClick = onCancel,
+                    modifier = Modifier.weight(1f),
+                    enabled = !isSaving,
+                )
+            }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -3115,7 +3117,7 @@ private fun AssetForm(
                     label = stringResource(R.string.private_notes_optional),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
+                FolioButtonRow {
                     FolioPrimaryButton(
                         text = stringResource(R.string.save_location),
                         onClick = {
@@ -3141,6 +3143,7 @@ private fun AssetForm(
                     FolioSecondaryButton(
                         text = stringResource(R.string.cancel),
                         onClick = { showLocationSheet = false },
+                        modifier = Modifier.weight(1f),
                         enabled = !isSaving,
                     )
                 }

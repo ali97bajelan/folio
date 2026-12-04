@@ -57,6 +57,7 @@ import com.example.folio.data.widget.WatchItem
 import com.example.folio.data.widget.WidgetConfiguration
 import com.example.folio.data.widget.WidgetKind
 import com.example.folio.presentation.components.MarketInstrumentPicker
+import com.example.folio.presentation.design.FolioButtonRow
 import com.example.folio.presentation.design.FolioCard
 import com.example.folio.presentation.design.FolioChoiceChips
 import com.example.folio.presentation.design.FolioField
@@ -274,46 +275,52 @@ internal fun WidgetConfigurationScreen(
             }
             when {
                 editingFormula -> {
-                    FolioPrimaryButton(
-                        text = stringResource(R.string.widget_formula_done),
-                        onClick = onApplyFormulaDraft,
-                        enabled = state.canApplyFormula && !state.isSaving,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    FolioSecondaryButton(
-                        text = stringResource(R.string.widget_formula_cancel),
-                        onClick = onCancelFormulaEdit,
-                        enabled = !state.isSaving,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    FolioButtonRow {
+                        FolioPrimaryButton(
+                            text = stringResource(R.string.widget_formula_done),
+                            onClick = onApplyFormulaDraft,
+                            enabled = state.canApplyFormula && !state.isSaving,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FolioSecondaryButton(
+                            text = stringResource(R.string.widget_formula_cancel),
+                            onClick = onCancelFormulaEdit,
+                            enabled = !state.isSaving,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
                 addingAsset -> {
-                    FolioPrimaryButton(
-                        text = stringResource(R.string.widget_add_selected_asset),
-                        onClick = onAddMarket,
-                        enabled = state.canAddMarket && !state.isSaving,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    FolioSecondaryButton(
-                        text = stringResource(R.string.cancel),
-                        onClick = onCancelAssetEditor,
-                        enabled = !state.isSaving,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    FolioButtonRow {
+                        FolioPrimaryButton(
+                            text = stringResource(R.string.widget_add_selected_asset),
+                            onClick = onAddMarket,
+                            enabled = state.canAddMarket && !state.isSaving,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FolioSecondaryButton(
+                            text = stringResource(R.string.cancel),
+                            onClick = onCancelAssetEditor,
+                            enabled = !state.isSaving,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
                 else -> {
-                    FolioPrimaryButton(
-                        text = stringResource(R.string.save),
-                        onClick = onSave,
-                        enabled = state.canSave,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    FolioSecondaryButton(
-                        text = stringResource(R.string.cancel),
-                        onClick = onCancel,
-                        enabled = !state.isSaving,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    FolioButtonRow {
+                        FolioPrimaryButton(
+                            text = stringResource(R.string.save),
+                            onClick = onSave,
+                            enabled = state.canSave,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FolioSecondaryButton(
+                            text = stringResource(R.string.cancel),
+                            onClick = onCancel,
+                            enabled = !state.isSaving,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }

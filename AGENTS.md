@@ -1,5 +1,9 @@
 # Folio agent instructions
 
+## Checkout
+
+- Always develop on the current checkout unless the user instructs otherwise.
+
 ## Use the Folio design system
 
 - Read [the Folio design system](docs/design-system.md) before creating or changing a screen, component, widget, or widget picker preview.
