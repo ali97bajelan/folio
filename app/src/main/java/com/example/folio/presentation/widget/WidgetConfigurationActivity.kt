@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.example.folio.FolioApplication
+import com.example.folio.data.alert.PriceAlertStore
 import com.example.folio.data.widget.WidgetKind
 import com.example.folio.data.widget.WidgetRepository
 import com.example.folio.data.network.PriceRefreshWorker
@@ -67,7 +68,7 @@ class WidgetConfigurationActivity : AppCompatActivity() {
         val app = application as FolioApplication
         configurationViewModel = ViewModelProvider(
             this,
-            WidgetConfigurationViewModelFactory(app.widgetRepository),
+            WidgetConfigurationViewModelFactory(app.widgetRepository, app.priceAlertRepository),
         )[WidgetConfigurationViewModel::class.java]
         onBackPressedDispatcher.addCallback(
             this,
@@ -212,6 +213,7 @@ class WidgetConfigurationActivity : AppCompatActivity() {
 
 private class WidgetConfigurationViewModelFactory(
     private val repository: WidgetRepository,
+    private val priceAlertStore: PriceAlertStore,
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
         createViewModel(modelClass, SavedStateHandle())
@@ -227,6 +229,6 @@ private class WidgetConfigurationViewModelFactory(
     ): T {
         require(modelClass.isAssignableFrom(WidgetConfigurationViewModel::class.java))
         @Suppress("UNCHECKED_CAST")
-        return WidgetConfigurationViewModel(repository, savedStateHandle) as T
+        return WidgetConfigurationViewModel(repository, savedStateHandle, priceAlertStore = priceAlertStore) as T
     }
 }

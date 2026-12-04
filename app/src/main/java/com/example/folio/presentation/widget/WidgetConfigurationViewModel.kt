@@ -2,7 +2,9 @@ package com.example.folio.presentation.widget
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.folio.PortfolioCodes
+import com.example.folio.data.alert.PriceAlertStore
 import com.example.folio.data.network.MarketQuoteClient
 import com.example.folio.data.network.PriceResult
 import com.example.folio.data.network.widgetQuoteForAttempt
@@ -30,7 +32,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 
 private const val DEFAULT_CUSTOM_REFRESH_INTERVAL_MINUTES = 30
 
@@ -110,6 +115,7 @@ internal data class WidgetConfigurationUiState(
     val saveError: Boolean = false,
     val loadError: Boolean = false,
     val savedConfiguration: WidgetConfiguration? = null,
+    val alertTargetIdentities: Set<String> = emptySet(),
 ) {
     val markets: List<MarketSelection>
         get() = items.mapNotNull { (it.item as? WatchItem.Market)?.selection }
@@ -143,11 +149,29 @@ internal class WidgetConfigurationViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val fetchPreviewQuotes: suspend (Set<MarketKey>) -> Map<MarketKey, Result<PriceResult>> =
         MarketQuoteClient()::fetchAll,
+    priceAlertStore: PriceAlertStore? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(readSavedState())
     val state: StateFlow<WidgetConfigurationUiState> = _state.asStateFlow()
     private var previewJob: Job? = null
     private var previewRequestSequence = 0L
+
+    init {
+        priceAlertStore?.let { alertStore ->
+            viewModelScope.launch {
+                alertStore.observeAlerts()
+                    .map { alerts ->
+                        alerts.asSequence()
+                            .mapNotNull { marketWatchAlertTargetIdentity(it.target) }
+                            .toSet()
+                    }
+                    .distinctUntilChanged()
+                    .collect { identities ->
+                        update { it.copy(alertTargetIdentities = identities) }
+                    }
+            }
+        }
+    }
 
     fun initialize(appWidgetId: Int, kind: WidgetKind, existing: WidgetConfiguration?) {
         require(appWidgetId > 0)
@@ -207,6 +231,7 @@ internal class WidgetConfigurationViewModel(
                 items = draftItems,
                 nextDraftId = draftItems.size + 1L,
                 savedConfiguration = savedConfiguration,
+                alertTargetIdentities = current.alertTargetIdentities,
                 assetType = saved?.market?.assetType ?: PortfolioCodes.CRYPTO,
                 provider = "",
             ),

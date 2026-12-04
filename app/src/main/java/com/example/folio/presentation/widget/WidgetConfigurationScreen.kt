@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,7 +72,6 @@ import com.example.folio.presentation.design.FolioSelector
 import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioShapeTokens
-import com.example.folio.presentation.design.FolioMinimumTouchTarget
 import com.example.folio.presentation.design.isolateFinancialText
 
 @Composable
@@ -397,6 +397,7 @@ private fun PriceOptions(
             WidgetItemList(
                 items = state.items,
                 savedConfiguration = state.savedConfiguration,
+                alertTargetIdentities = state.alertTargetIdentities,
                 onMove = onMoveItem,
                 onRemove = onRemoveItem,
                 onSetActive = onSetItemActive,
@@ -475,6 +476,7 @@ private fun AssetOptions(
 private fun WidgetItemList(
     items: List<WidgetConfigurationItemDraft>,
     savedConfiguration: WidgetConfiguration?,
+    alertTargetIdentities: Set<String>,
     onMove: (Int, Int) -> Unit,
     onRemove: (Long) -> Unit,
     onSetActive: (Long, Boolean) -> Unit,
@@ -598,8 +600,64 @@ private fun WidgetItemList(
                             style = MaterialTheme.typography.titleMedium,
                         )
                     },
-                    trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    verticalPadding = FolioSpacing.extraSmall,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (row.item.isActive) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = providerText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val alertIsEligible = isEligibleMarketWatchAlertItem(row.item)
+                        val alertRequest = if (alertIsEligible) {
+                            marketWatchAlertRequestForSavedItem(
+                                configuration = savedConfiguration,
+                                item = row.item,
+                            )
+                        } else {
+                            null
+                        }
+                        val alertActionDescription = stringResource(
+                            R.string.price_alert_market_watch_row_action,
+                            title,
+                        )
+                        val alertTargetIdentity = marketWatchAlertTargetIdentity(row.item)
+                        val hasPriceAlert = alertTargetIdentity != null &&
+                            alertTargetIdentity in alertTargetIdentities
+                        val alertStateDescription = stringResource(
+                            if (hasPriceAlert) {
+                                R.string.price_alert_status_set
+                            } else {
+                                R.string.price_alert_status_not_set
+                            },
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            if (alertIsEligible || hasPriceAlert) {
+                                FolioIconAction(
+                                    onClick = { alertRequest?.let(onOpenSavedItemAlerts) },
+                                    icon = Icons.Default.Notifications,
+                                    contentDescription = alertActionDescription,
+                                    modifier = Modifier.semantics {
+                                        stateDescription = alertStateDescription
+                                    },
+                                    enabled = alertRequest != null,
+                                    tint = if (hasPriceAlert) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                            }
                             Switch(
                                 checked = row.item.isActive,
                                 onCheckedChange = { onSetActive(row.draftId, it) },
@@ -634,46 +692,12 @@ private fun WidgetItemList(
                                 contentDescription = stringResource(R.string.widget_item_remove, title),
                             )
                         }
-                    },
-                    verticalPadding = FolioSpacing.extraSmall,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall)) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (row.item.isActive) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = providerText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (isEligibleMarketWatchAlertItem(row.item)) {
-                            val alertRequest = marketWatchAlertRequestForSavedItem(
-                                configuration = savedConfiguration,
-                                item = row.item,
+                        if (alertIsEligible && alertRequest == null) {
+                            Text(
+                                text = stringResource(R.string.price_alert_market_watch_save_first),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            val alertActionDescription = stringResource(
-                                R.string.price_alert_market_watch_row_action,
-                                title,
-                            )
-                            FolioSecondaryButton(
-                                text = stringResource(R.string.price_alert_market_watch_action),
-                                onClick = { alertRequest?.let(onOpenSavedItemAlerts) },
-                                modifier = Modifier
-                                    .heightIn(min = FolioMinimumTouchTarget)
-                                    .semantics { contentDescription = alertActionDescription },
-                                enabled = alertRequest != null,
-                                leadingIcon = Icons.Default.Notifications,
-                            )
-                            if (alertRequest == null) {
-                                Text(
-                                    text = stringResource(R.string.price_alert_market_watch_save_first),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
                         }
                     }
                 }

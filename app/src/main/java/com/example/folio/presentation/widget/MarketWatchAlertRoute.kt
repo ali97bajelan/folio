@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
 import com.example.folio.MainActivity
+import com.example.folio.data.alert.PriceAlertTarget
 import com.example.folio.data.alert.canonicalTargetIdentity
 import com.example.folio.data.widget.WidgetConfiguration
 import com.example.folio.data.widget.WidgetKind
@@ -105,15 +106,24 @@ internal fun marketWatchAlertRequestForSavedItem(
     )
 }
 
-internal fun isEligibleMarketWatchAlertItem(item: WatchItem): Boolean {
-    if (!item.isActive) return false
-    return when (item) {
+internal fun marketWatchAlertTargetIdentity(target: PriceAlertTarget): String? =
+    runCatching {
+        when (target) {
+            is PriceAlertTarget.Market -> priceAlertMarketTargetIdentity(target.key, null)
+            is PriceAlertTarget.Formula -> canonicalTargetIdentity(target)
+        }
+    }.getOrNull()
+
+internal fun marketWatchAlertTargetIdentity(item: WatchItem): String? =
+    when (item) {
         is WatchItem.Market -> runCatching {
             priceAlertMarketTargetIdentity(item.selection.key, null)
-        }.isSuccess
-        is WatchItem.Formula -> buildAlertFormulaTarget(item) != null
+        }.getOrNull()
+        is WatchItem.Formula -> buildAlertFormulaTarget(item)?.let(::canonicalTargetIdentity)
     }
-}
+
+internal fun isEligibleMarketWatchAlertItem(item: WatchItem): Boolean =
+    item.isActive && marketWatchAlertTargetIdentity(item) != null
 
 /** Revalidates a launch against the current persisted widget before resolving its saved target. */
 internal fun resolveMarketWatchAlertRoute(
@@ -139,12 +149,7 @@ internal fun resolveMarketWatchAlertRoute(
     } ?: return MarketWatchAlertRouteResolution.Changed
     if (!isEligibleMarketWatchAlertItem(item)) return MarketWatchAlertRouteResolution.Changed
 
-    val identity = when (item) {
-        is WatchItem.Market -> runCatching {
-            priceAlertMarketTargetIdentity(item.selection.key, null)
-        }.getOrNull()
-        is WatchItem.Formula -> buildAlertFormulaTarget(item)?.let(::canonicalTargetIdentity)
-    }
+    val identity = marketWatchAlertTargetIdentity(item)
     return identity?.let(MarketWatchAlertRouteResolution::OpenEditor)
         ?: MarketWatchAlertRouteResolution.Changed
 }
