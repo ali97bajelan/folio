@@ -138,9 +138,12 @@
     <string name="widget_refresh_interval_15_minutes">۱۵ دقیقه</string>
     <string name="widget_refresh_interval_1_hour">۱ ساعت</string>
     <string name="widget_refresh_interval_custom">دلخواه</string>
-    <string name="widget_refresh_interval_custom_label">بازهٔ دلخواه (دقیقه)</string>
-    <string name="widget_refresh_interval_custom_hint">بین ۵ تا ۱۰٬۰۸۰ دقیقه وارد کنید</string>
-    <string name="widget_refresh_interval_custom_error">یک عدد صحیح بین ۵ تا ۱۰٬۰۸۰ وارد کنید</string>
+    <string name="widget_refresh_interval_custom_title">بازهٔ تازه‌سازی دلخواه</string>
+    <string name="widget_refresh_interval_custom_label">تعداد</string>
+    <string name="widget_refresh_interval_custom_unit_label">واحد</string>
+    <string name="widget_refresh_interval_custom_minutes">دقیقه</string>
+    <string name="widget_refresh_interval_custom_hours">ساعت</string>
+    <string name="widget_refresh_interval_custom_confirm">اعمال</string>
     <string name="widget_refresh_interval_shared_help">کوتاه‌ترین بازهٔ انتخاب‌شده همهٔ ابزارک‌های نصب‌شده را تازه می‌کند. اندروید ممکن است تازه‌سازی پس‌زمینه را به تأخیر بیندازد.</string>
     <string name="widget_asset_type_label">نوع دارایی</string>
     <string name="widget_market_required">حداقل یک بازار یا فرمول به این ابزارک اضافه کنید.</string>

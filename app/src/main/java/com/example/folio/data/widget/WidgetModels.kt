@@ -5,7 +5,7 @@ import java.math.BigDecimal
 import java.time.Instant
 
 const val DEFAULT_WIDGET_REFRESH_INTERVAL_MINUTES = 60
-const val MIN_WIDGET_REFRESH_INTERVAL_MINUTES = 5
+const val MIN_WIDGET_REFRESH_INTERVAL_MINUTES = 1
 const val MAX_WIDGET_REFRESH_INTERVAL_MINUTES = 10_080
 
 enum class WidgetKind {
@@ -140,7 +140,7 @@ private val supportedMarketProviders = setOf(
 internal fun WidgetConfiguration.validate() {
     require(appWidgetId > 0) { "Widget id must be positive." }
     require(refreshIntervalMinutes in MIN_WIDGET_REFRESH_INTERVAL_MINUTES..MAX_WIDGET_REFRESH_INTERVAL_MINUTES) {
-        "Widget refresh interval must be between 5 minutes and 7 days."
+        "Widget refresh interval must be between 1 minute and 7 days."
     }
     require(currency == PortfolioCodes.IRT || currency == PortfolioCodes.USD) {
         "Widget currency must be IRT or USD."

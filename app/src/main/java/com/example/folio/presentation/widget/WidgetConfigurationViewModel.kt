@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
-private const val DEFAULT_CUSTOM_REFRESH_INTERVAL_MINUTES = 30
+private const val DEFAULT_CUSTOM_REFRESH_INTERVAL_MINUTES = 15
 
 private fun parseRefreshIntervalMinutes(value: String): Int? {
     val normalized = buildString {

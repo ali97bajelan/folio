@@ -55,7 +55,7 @@
     <string name="language_hint">Choose the app display language.</string>
     <string name="language_persian">فارسی</string>
     <string name="language_english">English</string>
-    <string name="appearance_language">Appearance and language</string>
+    <string name="appearance_language">Appearance</string>
     <string name="appearance_language_hint">Choose the app theme and display language.</string>
     <string name="appearance">Theme</string>
     <string name="appearance_hint">Choose dark, light, or follow your system setting.</string>
@@ -209,9 +209,12 @@
     <string name="widget_refresh_interval_15_minutes">15 min</string>
     <string name="widget_refresh_interval_1_hour">1 hour</string>
     <string name="widget_refresh_interval_custom">Custom</string>
-    <string name="widget_refresh_interval_custom_label">Custom interval (minutes)</string>
-    <string name="widget_refresh_interval_custom_hint">Enter 5–10,080 minutes</string>
-    <string name="widget_refresh_interval_custom_error">Enter a whole number from 5 to 10,080</string>
+    <string name="widget_refresh_interval_custom_title">Custom refresh interval</string>
+    <string name="widget_refresh_interval_custom_label">Number</string>
+    <string name="widget_refresh_interval_custom_unit_label">Unit</string>
+    <string name="widget_refresh_interval_custom_minutes">Minutes</string>
+    <string name="widget_refresh_interval_custom_hours">Hours</string>
+    <string name="widget_refresh_interval_custom_confirm">Apply</string>
     <string name="widget_refresh_interval_shared_help">The shortest selected interval refreshes all installed widgets. Android may delay background refreshes.</string>
     <string name="widget_asset_type_label">Instrument type</string>
     <string name="widget_market_required">Add at least one market or formula to this widget.</string>

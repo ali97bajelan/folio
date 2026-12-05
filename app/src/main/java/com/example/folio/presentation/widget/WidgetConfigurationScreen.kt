@@ -17,18 +17,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawWithContent
@@ -41,8 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
@@ -60,7 +64,6 @@ import com.example.folio.presentation.components.MarketInstrumentPicker
 import com.example.folio.presentation.design.FolioButtonRow
 import com.example.folio.presentation.design.FolioCard
 import com.example.folio.presentation.design.FolioChoiceChips
-import com.example.folio.presentation.design.FolioField
 import com.example.folio.presentation.design.FolioIconAction
 import com.example.folio.presentation.design.FolioIconSize
 import com.example.folio.presentation.design.FolioListRow
@@ -74,6 +77,7 @@ import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioShapeTokens
 import com.example.folio.presentation.design.isolateFinancialText
+import kotlin.math.roundToInt
 
 @Composable
 internal fun WidgetConfigurationScreen(
@@ -326,17 +330,61 @@ internal fun WidgetConfigurationScreen(
     }
 }
 
+private const val DEFAULT_CUSTOM_INTERVAL_VALUE = 15
+private const val MAX_CUSTOM_INTERVAL_MINUTES = 59
+private const val MAX_CUSTOM_INTERVAL_HOURS = 24
+
 @Composable
 private fun RefreshIntervalOptions(
     state: WidgetConfigurationUiState,
     onSelectionChanged: (Int?) -> Unit,
     onCustomIntervalChanged: (String) -> Unit,
 ) {
+    var customIntervalDialogOpen by rememberSaveable { mutableStateOf(value = false) }
+    var customIntervalValue by rememberSaveable { mutableIntStateOf(DEFAULT_CUSTOM_INTERVAL_VALUE) }
+    var customIntervalUsesHours by rememberSaveable { mutableStateOf(value = false) }
+
+    fun openCustomIntervalDialog() {
+        val currentMinutes = state.refreshIntervalMinutes
+            .takeIf { state.isCustomRefreshInterval }
+            ?: DEFAULT_CUSTOM_INTERVAL_VALUE
+        when {
+            currentMinutes in 1..MAX_CUSTOM_INTERVAL_MINUTES -> {
+                customIntervalValue = currentMinutes
+                customIntervalUsesHours = false
+            }
+
+            currentMinutes % 60 == 0 &&
+                currentMinutes / 60 in 1..MAX_CUSTOM_INTERVAL_HOURS -> {
+                customIntervalValue = currentMinutes / 60
+                customIntervalUsesHours = true
+            }
+
+            else -> {
+                customIntervalValue = DEFAULT_CUSTOM_INTERVAL_VALUE
+                customIntervalUsesHours = false
+            }
+        }
+        customIntervalDialogOpen = true
+    }
+
+    val maximumCustomIntervalValue = if (customIntervalUsesHours) {
+        MAX_CUSTOM_INTERVAL_HOURS
+    } else {
+        MAX_CUSTOM_INTERVAL_MINUTES
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
         FolioChoiceChips(
-            options = listOf<Int?>(5, 15, 60, null),
+            options = listOf(5, 15, 60, null),
             selected = if (state.isCustomRefreshInterval) null else state.refreshIntervalMinutes,
-            onSelected = onSelectionChanged,
+            onSelected = { minutes ->
+                if (minutes == null) {
+                    openCustomIntervalDialog()
+                } else {
+                    onSelectionChanged(minutes)
+                }
+            },
             label = stringResource(R.string.widget_refresh_interval_label),
             optionLabel = { minutes ->
                 when (minutes) {
@@ -352,21 +400,68 @@ private fun RefreshIntervalOptions(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (state.isCustomRefreshInterval) {
-            FolioField(
-                value = state.customRefreshIntervalText,
-                onValueChange = onCustomIntervalChanged,
-                label = stringResource(R.string.widget_refresh_interval_custom_label),
-                supportingText = stringResource(
-                    if (state.isRefreshIntervalValid) R.string.widget_refresh_interval_custom_hint
-                    else R.string.widget_refresh_interval_custom_error,
-                ),
-                isError = !state.isRefreshIntervalValid,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+    }
+
+    if (customIntervalDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { customIntervalDialogOpen = false },
+            title = { Text(stringResource(R.string.widget_refresh_interval_custom_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
+                    Text(
+                        text = stringResource(R.string.widget_refresh_interval_custom_label),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        text = customIntervalValue.toString(),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.displaySmall,
+                    )
+                    Slider(
+                        value = customIntervalValue.toFloat(),
+                        onValueChange = { customIntervalValue = it.roundToInt() },
+                        valueRange = 1f..maximumCustomIntervalValue.toFloat(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FolioChoiceChips(
+                        options = listOf(false, true),
+                        selected = customIntervalUsesHours,
+                        onSelected = { useHours ->
+                            customIntervalUsesHours = useHours
+                            customIntervalValue = customIntervalValue.coerceAtMost(
+                                if (useHours) MAX_CUSTOM_INTERVAL_HOURS else MAX_CUSTOM_INTERVAL_MINUTES,
+                            )
+                        },
+                        label = stringResource(R.string.widget_refresh_interval_custom_unit_label),
+                        optionLabel = { useHours ->
+                            stringResource(
+                                if (useHours) {
+                                    R.string.widget_refresh_interval_custom_hours
+                                } else {
+                                    R.string.widget_refresh_interval_custom_minutes
+                                },
+                            )
+                        },
+                    )
+                }
+            },
+            confirmButton = {
+                FolioPrimaryButton(
+                    text = stringResource(R.string.widget_refresh_interval_custom_confirm),
+                    onClick = {
+                        val multiplier = if (customIntervalUsesHours) 60 else 1
+                        onCustomIntervalChanged((customIntervalValue * multiplier).toString())
+                        customIntervalDialogOpen = false
+                    },
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { customIntervalDialogOpen = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 
