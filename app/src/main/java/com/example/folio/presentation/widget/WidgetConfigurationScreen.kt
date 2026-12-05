@@ -451,16 +451,18 @@ private fun PriceOptions(
                 onEditFormula = onOpenFormulaEditor,
             )
         }
-        FolioSecondaryButton(
-            text = stringResource(R.string.widget_formula_add),
-            onClick = { onOpenFormulaEditor(null) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        FolioSecondaryButton(
-            text = stringResource(R.string.widget_add_asset),
-            onClick = onOpenAssetEditor,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        FolioButtonRow {
+            FolioSecondaryButton(
+                text = stringResource(R.string.widget_formula_add),
+                onClick = { onOpenFormulaEditor(null) },
+                modifier = Modifier.weight(1f),
+            )
+            FolioSecondaryButton(
+                text = stringResource(R.string.widget_add_asset),
+                onClick = onOpenAssetEditor,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
