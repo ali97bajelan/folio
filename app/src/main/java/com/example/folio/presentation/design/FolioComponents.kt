@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -69,44 +70,49 @@ fun FolioPage(
     actionAlignment: Alignment.Horizontal = Alignment.End,
     actions: (@Composable () -> Unit)? = null,
     contentTopSpacing: Dp = FolioSpacing.extraLarge,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = FolioSpacing.large, vertical = FolioSpacing.large),
-    ) {
-        if (showHeading) {
-            Column {
-                subtitle?.let {
+    Column(modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = FolioSpacing.large, vertical = FolioSpacing.large),
+        ) {
+            if (showHeading) {
+                Column {
+                    subtitle?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
                     Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
+                        text = title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
-        }
-        if (actions != null) {
-            Spacer(Modifier.height(FolioSpacing.small))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(FolioSpacing.medium, actionAlignment),
-                verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
-            ) {
-                actions()
+            if (actions != null) {
+                Spacer(Modifier.height(FolioSpacing.small))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(FolioSpacing.medium, actionAlignment),
+                    verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+                ) {
+                    actions()
+                }
             }
+            Spacer(Modifier.height(contentTopSpacing))
+            content()
         }
-        Spacer(Modifier.height(contentTopSpacing))
-        content()
+        footer?.invoke()
     }
 }
 
@@ -150,11 +156,13 @@ fun FolioPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
+    shape: Shape = ButtonDefaults.shape,
 ) {
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = FolioMinimumTouchTarget),
         enabled = enabled,
+        shape = shape,
     ) {
         leadingIcon?.let {
             Icon(it, contentDescription = null, modifier = Modifier.size(FolioIconSize.medium))
@@ -171,11 +179,13 @@ fun FolioSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
+    shape: Shape = ButtonDefaults.shape,
 ) {
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = FolioMinimumTouchTarget),
         enabled = enabled,
+        shape = shape,
     ) {
         leadingIcon?.let {
             Icon(it, contentDescription = null, modifier = Modifier.size(FolioIconSize.medium))
@@ -327,7 +337,7 @@ fun FolioFinancialValue(
 fun FolioField(
     value: String,
     onValueChange: (String) -> Unit,
-    label: String,
+    label: String?,
     modifier: Modifier = Modifier,
     supportingText: String? = null,
     placeholder: String? = null,
@@ -338,12 +348,13 @@ fun FolioField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    suffix: (@Composable () -> Unit)? = null,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
-        label = { Text(label) },
+        label = label?.let { labelText -> { Text(labelText) } },
         placeholder = placeholder?.let { hint -> { Text(hint) } },
         supportingText = supportingText?.let { message -> { Text(message) } },
         isError = isError,
@@ -353,6 +364,7 @@ fun FolioField(
         keyboardOptions = keyboardOptions,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
+        suffix = suffix,
     )
 }
 
@@ -399,41 +411,52 @@ fun <T> FolioSelector(
     label: String,
     modifier: Modifier = Modifier,
     optionLabel: @Composable (T) -> String = { it.toString() },
+    labelAbove: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selectedLabel = optionLabel(selected)
 
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        FolioField(
-            value = selectedLabel,
-            onValueChange = {},
-            label = label,
-            modifier = Modifier
-                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                .fillMaxWidth(),
-            singleLine = true,
-            readOnly = true,
-            trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
-            },
-        )
-        ExposedDropdownMenu(
+    Column(modifier.fillMaxWidth()) {
+        if (labelAbove) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(FolioSpacing.extraSmall))
+        }
+        ExposedDropdownMenuBox(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
+            onExpandedChange = { expanded = it },
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(optionLabel(option)) },
-                    onClick = {
-                        onSelected(option)
-                        expanded = false
-                    },
-                    modifier = Modifier.heightIn(min = FolioMinimumTouchTarget),
-                )
+            FolioField(
+                value = selectedLabel,
+                onValueChange = {},
+                label = if (labelAbove) null else label,
+                modifier = Modifier
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth(),
+                singleLine = true,
+                readOnly = true,
+                trailingIcon = {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                },
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(optionLabel(option)) },
+                        onClick = {
+                            onSelected(option)
+                            expanded = false
+                        },
+                        modifier = Modifier.heightIn(min = FolioMinimumTouchTarget),
+                    )
+                }
             }
         }
     }

@@ -356,6 +356,9 @@
     <string name="loan_error_net_proceeds">مبلغ وام پس از کسر پیش‌پرداخت و کارمزد باید مثبت باشد.</string>
     <string name="loan_error_rate_unavailable">نرخ مؤثر برای این مقادیر قابل محاسبه نیست.</string>
     <string name="price_alert_new">هشدار جدید</string>
+    <string name="price_alert_category">هشدار قیمت</string>
+    <string name="price_alert_use_current">استفاده از قیمت فعلی</string>
+    <string name="price_alert_target_value">مقدار هدف</string>
     <string name="price_alert_edit">ویرایش هشدار قیمت</string>
     <string name="price_alert_details">هشدار قیمت</string>
     <string name="price_alert_set_from_asset">تنظیم هشدار قیمت</string>

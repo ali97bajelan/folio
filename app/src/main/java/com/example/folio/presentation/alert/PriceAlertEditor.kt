@@ -1,11 +1,27 @@
 package com.example.folio.presentation.alert
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,10 +29,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,9 +50,11 @@ import com.example.folio.presentation.design.FolioCard
 import com.example.folio.presentation.design.FolioChoiceChips
 import com.example.folio.presentation.design.FolioField
 import com.example.folio.presentation.design.FolioFinancialValue
+import com.example.folio.presentation.design.FolioMinimumTouchTarget
 import com.example.folio.presentation.design.FolioPage
 import com.example.folio.presentation.design.FolioPrimaryButton
 import com.example.folio.presentation.design.FolioSecondaryButton
+import com.example.folio.presentation.design.FolioShapeTokens
 import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioMessageKind
@@ -85,7 +107,76 @@ fun PriceAlertEditor(
         }
     }
 
-    FolioPage(title = title, showHeading = false) {
+    val target = editor?.targetOption?.target
+    val parsed = if (editor != null && target != null) {
+        parseAlertThreshold(editor.thresholdText, locale, target)
+    } else {
+        null
+    }
+    val lastPrice = editor?.targetOption?.latestValue?.takeIf {
+        target is PriceAlertTarget.Market && it.signum() > 0
+    }
+    val deltaFromLastPrice = (parsed as? AlertThresholdResult.Valid)?.value?.let { threshold ->
+        lastPrice?.let { price ->
+            threshold.subtract(price).divide(price, MathContext.DECIMAL64)
+        }
+    }
+    val thresholdDirectionError = target?.let { selectedTarget ->
+        (parsed as? AlertThresholdResult.Valid)?.let {
+            alertThresholdDirectionError(
+                target = selectedTarget,
+                condition = editor.condition,
+                threshold = it.value,
+                currentPrice = lastPrice,
+            )
+        }
+    }
+    val visibleThresholdError = editor?.thresholdError
+        ?.takeUnless {
+            it == AlertThresholdError.MUST_EXCEED_CURRENT_PRICE ||
+                it == AlertThresholdError.MUST_BE_BELOW_CURRENT_PRICE
+        }
+        ?: thresholdDirectionError
+
+    FolioPage(
+        title = title,
+        showHeading = false,
+        contentTopSpacing = FolioSpacing.small,
+        footer = {
+            if (editor != null && !state.targetsLoading) {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    Column {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        FolioButtonRow(
+                            modifier = Modifier.padding(
+                                horizontal = FolioSpacing.large,
+                                vertical = FolioSpacing.medium,
+                            ),
+                        ) {
+                            FolioSecondaryButton(
+                                text = stringResource(R.string.cancel),
+                                onClick = {
+                                    viewModel.cancelEditor()
+                                    onCancel()
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = FolioShapeTokens.medium,
+                            )
+                            FolioPrimaryButton(
+                                text = stringResource(R.string.price_alert_save),
+                                onClick = { scope.launch { viewModel.save(locale) } },
+                                modifier = Modifier.weight(1f),
+                                shape = FolioShapeTokens.medium,
+                                enabled = editor.targetOption?.canSave == true &&
+                                    editor.thresholdText.isNotBlank() &&
+                                    thresholdDirectionError == null,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    ) {
         if (editor == null) {
             FolioStateMessage(
                 message = stringResource(R.string.loading),
@@ -132,6 +223,7 @@ fun PriceAlertEditor(
                         option.displayName
                     }
                 },
+                labelAbove = true,
             )
         } else {
             FolioStateMessage(
@@ -144,45 +236,131 @@ fun PriceAlertEditor(
 
         editor.targetOption?.let { option ->
             Spacer(Modifier.height(FolioSpacing.small))
-            FolioCard(Modifier.fillMaxWidth()) {
-                Text(option.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                FolioFinancialValue(
-                    value = option.sourceDescription,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
+            val symbol = (option.target as? PriceAlertTarget.Market)?.symbol
+                ?.substringBefore('-')
+                ?.substringBefore('/')
+                ?.take(4)
+                ?.ifBlank { "FX" }
+                ?: "FX"
+            FolioCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = FolioSpacing.medium,
+            ) {
+                val semanticColors = LocalFolioSemanticColors.current
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+                ) {
+                    Surface(
+                        modifier = Modifier.size(FolioMinimumTouchTarget),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = symbol,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+                    ) {
+                        Text(
+                            text = option.displayName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        FolioFinancialValue(
+                            value = option.sourceDescription,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                    option.quoteAt?.let { quoteAt ->
+                        Surface(
+                            shape = FolioShapeTokens.pill,
+                            color = MaterialTheme.colorScheme.surface,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = FolioSpacing.small,
+                                    vertical = FolioSpacing.extraSmall,
+                                ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(FolioSpacing.extraSmall)
+                                        .clip(CircleShape)
+                                        .background(semanticColors.gain),
+                                )
+                                Text(
+                                    text = quoteAge(quoteAt, Instant.now()),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = FolioSpacing.small),
+                    color = MaterialTheme.colorScheme.outlineVariant,
                 )
-                Spacer(Modifier.height(FolioSpacing.small))
                 val quoteValue = option.latestValue
                 val unit = option.unit
                 if (quoteValue != null && unit != null) {
-                    FolioFinancialValue(
-                        value = buildString {
-                            append(formatAlertValue(quoteValue, locale))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FolioFinancialValue(
+                                value = formatAlertValue(quoteValue, locale),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.width(FolioSpacing.extraSmall))
                             if (option.target !is PriceAlertTarget.Formula) {
-                                append(" ").append(displayAlertUnit(unit))
+                                Text(
+                                    text = displayAlertUnit(unit),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    option.quoteAt?.let { quoteAt ->
-                        Text(
-                            text = stringResource(R.string.price_alert_quote_age, quoteAge(quoteAt, Instant.now())),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        }
+                        if (option.target is PriceAlertTarget.Market) {
+                            TextButton(
+                                onClick = { viewModel.updateThreshold(formatAlertValue(quoteValue, locale)) },
+                                modifier = Modifier.heightIn(min = FolioMinimumTouchTarget),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.price_alert_use_current),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
                     }
                     option.waitReason?.let { reason ->
                         FolioStateMessage(
                             message = stringResource(waitReasonString(reason)),
                             kind = FolioMessageKind.Info,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 } else if (option.target == null) {
                     FolioStateMessage(
                         message = stringResource(R.string.price_alert_currency_waiting),
                         kind = FolioMessageKind.Info,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
                     FolioStateMessage(
@@ -191,73 +369,93 @@ fun PriceAlertEditor(
                             stringResource(waitReasonString(option.waitReason)),
                         ),
                         kind = FolioMessageKind.Info,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
         }
 
-        FolioChoiceChips(
-            options = PriceAlertCondition.entries,
+        Spacer(Modifier.height(FolioSpacing.medium))
+        PriceAlertConditionSelector(
             selected = editor.condition,
-            onSelected = viewModel::updateCondition,
             label = stringResource(R.string.price_alert_condition),
-            optionLabel = { condition ->
-                stringResource(
-                    if (condition == PriceAlertCondition.AT_OR_ABOVE) {
-                        R.string.price_alert_at_or_above
-                    } else {
-                        R.string.price_alert_at_or_below
-                    },
-                )
-            },
+            aboveLabel = stringResource(R.string.price_alert_at_or_above),
+            belowLabel = stringResource(R.string.price_alert_at_or_below),
+            onSelected = viewModel::updateCondition,
         )
         if (editor.conditionError) {
-            FolioStateMessage(
-                message = stringResource(R.string.price_alert_condition_required),
-                kind = FolioMessageKind.Error,
-                modifier = Modifier.fillMaxWidth(),
+            Text(
+                text = stringResource(R.string.price_alert_condition_required),
+                modifier = Modifier.padding(
+                    start = FolioSpacing.small,
+                    top = FolioSpacing.extraSmall,
+                ),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
             )
         }
 
-        val target = editor.targetOption?.target
-        val parsed = target?.let { parseAlertThreshold(editor.thresholdText, locale, it) }
-        val lastPrice = editor.targetOption?.latestValue?.takeIf {
-            target is PriceAlertTarget.Market && it.signum() > 0
-        }
-        val deltaFromLastPrice = (parsed as? AlertThresholdResult.Valid)?.value?.let { threshold ->
-            lastPrice?.let { price ->
-                threshold.subtract(price).divide(price, MathContext.DECIMAL64)
+        Spacer(Modifier.height(FolioSpacing.medium))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.price_alert_target_value),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.weight(1f))
+            deltaFromLastPrice?.let { delta ->
+                val semanticColors = LocalFolioSemanticColors.current
+                val (deltaColor, deltaContainer) = when (editor.condition) {
+                    PriceAlertCondition.AT_OR_ABOVE -> semanticColors.gain to semanticColors.gainContainer
+                    PriceAlertCondition.AT_OR_BELOW -> semanticColors.loss to semanticColors.lossContainer
+                    null -> if (delta.signum() >= 0) {
+                        semanticColors.gain to semanticColors.gainContainer
+                    } else {
+                        semanticColors.loss to semanticColors.lossContainer
+                    }
+                }
+                Surface(
+                    shape = FolioShapeTokens.pill,
+                    color = deltaContainer,
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.price_alert_delta_from_last_price,
+                            formatAlertDelta(delta, locale),
+                        ),
+                        modifier = Modifier.padding(
+                            horizontal = FolioSpacing.small,
+                            vertical = FolioSpacing.extraSmall,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = deltaColor,
+                    )
+                }
             }
         }
-        val thresholdDirectionError = target?.let { selectedTarget ->
-            (parsed as? AlertThresholdResult.Valid)?.let {
-                alertThresholdDirectionError(
-                    target = selectedTarget,
-                    condition = editor.condition,
-                    threshold = it.value,
-                    currentPrice = lastPrice,
-                )
-            }
-        }
-        val visibleThresholdError = editor.thresholdError
-            ?.takeUnless {
-                it == AlertThresholdError.MUST_EXCEED_CURRENT_PRICE ||
-                    it == AlertThresholdError.MUST_BE_BELOW_CURRENT_PRICE
-            }
-            ?: thresholdDirectionError
+        Spacer(Modifier.height(FolioSpacing.extraSmall))
         FolioField(
             value = editor.thresholdText,
             onValueChange = viewModel::updateThreshold,
-            label = stringResource(
-                R.string.price_alert_threshold_label,
-                targetUnit(editor.targetOption),
-            ),
+            label = null,
             modifier = Modifier.fillMaxWidth(),
             isError = visibleThresholdError != null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
             supportingText = visibleThresholdError?.let { stringResource(thresholdErrorString(it)) },
+            suffix = if (target is PriceAlertTarget.Market) {
+                {
+                    Text(
+                        text = displayAlertUnit(target.expectedCurrency),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                null
+            },
         )
-        if (target is PriceAlertTarget.Market && lastPrice != null && lastPrice.signum() > 0) {
+        if (target is PriceAlertTarget.Market && lastPrice != null) {
             FolioChoiceChips(
                 options = AlertPercentageSuggestions,
                 selected = null,
@@ -272,32 +470,15 @@ fun PriceAlertEditor(
                     val suggestedTarget = lastPrice.multiply(BigDecimal.ONE.add(change))
                     viewModel.updateThreshold(formatAlertValue(suggestedTarget, locale))
                 },
+                modifier = Modifier.fillMaxWidth(),
                 optionLabel = { percentage ->
                     formatAlertDelta(alertPercentageChange(percentage), locale).removePrefix("+")
                 },
             )
         }
-        deltaFromLastPrice?.let { delta ->
-            val semanticColors = LocalFolioSemanticColors.current
-            val deltaColor = when (editor.condition) {
-                PriceAlertCondition.AT_OR_ABOVE -> semanticColors.gain
-                PriceAlertCondition.AT_OR_BELOW -> semanticColors.loss
-                null -> if (delta.signum() >= 0) semanticColors.gain else semanticColors.loss
-            }
-            Text(
-                text = stringResource(
-                    R.string.price_alert_delta_from_last_price,
-                    formatAlertDelta(delta, locale),
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = FolioSpacing.small, top = FolioSpacing.extraSmall),
-                style = MaterialTheme.typography.bodySmall,
-                color = deltaColor,
-            )
-        }
 
         if (target is PriceAlertTarget.Formula) {
+            Spacer(Modifier.height(FolioSpacing.small))
             FolioStateMessage(
                 message = stringResource(R.string.price_alert_formula_snapshot_note),
                 kind = FolioMessageKind.Info,
@@ -306,6 +487,7 @@ fun PriceAlertEditor(
         }
 
         editor.sourceTriggerEvent?.let { event ->
+            Spacer(Modifier.height(FolioSpacing.small))
             FolioStateMessage(
                 title = stringResource(R.string.price_alert_set_again),
                 message = if (editor.targetOption?.target is PriceAlertTarget.Formula) {
@@ -327,11 +509,8 @@ fun PriceAlertEditor(
             )
         }
 
-        FolioStateMessage(
-            message = stringResource(R.string.price_alert_schedule_guidance),
-            kind = FolioMessageKind.Info,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Spacer(Modifier.height(FolioSpacing.medium))
+        AlertInfoCallout(stringResource(R.string.price_alert_schedule_guidance))
 
         val freshValue = (editor.targetOption?.preview as? AlertObservationResult.Ready)?.value
         if (
@@ -340,6 +519,7 @@ fun PriceAlertEditor(
             freshValue != null &&
             editor.condition?.let { PriceAlertEvaluator.matches(it, freshValue, parsed.value) } == true
         ) {
+            Spacer(Modifier.height(FolioSpacing.small))
             FolioStateMessage(
                 message = stringResource(R.string.price_alert_may_trigger_next_check),
                 kind = FolioMessageKind.Info,
@@ -347,32 +527,16 @@ fun PriceAlertEditor(
             )
         }
 
-        Spacer(Modifier.height(FolioSpacing.small))
         if (state.notice == PriceAlertNotice.CONFLICT) {
+            Spacer(Modifier.height(FolioSpacing.small))
             FolioStateMessage(
                 message = stringResource(R.string.price_alert_changed_elsewhere),
                 kind = FolioMessageKind.Error,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        FolioButtonRow {
-            FolioSecondaryButton(
-                text = stringResource(R.string.cancel),
-                onClick = {
-                    viewModel.cancelEditor()
-                    onCancel()
-                },
-                modifier = Modifier.weight(1f),
-            )
-            FolioPrimaryButton(
-                text = stringResource(R.string.price_alert_save),
-                onClick = { scope.launch { viewModel.save(locale) } },
-                modifier = Modifier.weight(1f),
-                enabled = editor.targetOption?.canSave == true &&
-                    editor.thresholdText.isNotBlank() &&
-                    thresholdDirectionError == null,
-            )
-        }
+
+        Spacer(Modifier.height(FolioSpacing.medium))
     }
 }
 
@@ -382,12 +546,131 @@ private fun alertPercentageChange(percentage: Int): BigDecimal =
     BigDecimal.valueOf(percentage.toLong()).movePointLeft(2)
 
 @Composable
-private fun targetUnit(option: PriceAlertTargetOption?): String =
-    when (val target = option?.target) {
-        is PriceAlertTarget.Market -> displayAlertUnit(target.expectedCurrency)
-        is PriceAlertTarget.Formula -> stringResource(R.string.price_alert_formula_value)
-        null -> stringResource(R.string.price_alert_unit_after_quote)
+private fun PriceAlertConditionSelector(
+    selected: PriceAlertCondition?,
+    label: String,
+    aboveLabel: String,
+    belowLabel: String,
+    onSelected: (PriceAlertCondition) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(FolioShapeTokens.medium)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(FolioSpacing.extraSmall)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+        ) {
+            PriceAlertConditionOption(
+                modifier = Modifier.weight(1f),
+                label = aboveLabel,
+                marker = "↗",
+                selected = selected == PriceAlertCondition.AT_OR_ABOVE,
+                onClick = { onSelected(PriceAlertCondition.AT_OR_ABOVE) },
+            )
+            PriceAlertConditionOption(
+                modifier = Modifier.weight(1f),
+                label = belowLabel,
+                marker = "↘",
+                selected = selected == PriceAlertCondition.AT_OR_BELOW,
+                onClick = { onSelected(PriceAlertCondition.AT_OR_BELOW) },
+            )
+        }
     }
+}
+
+@Composable
+private fun PriceAlertConditionOption(
+    modifier: Modifier = Modifier,
+    label: String,
+    marker: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    Box(
+        modifier
+            .heightIn(min = FolioMinimumTouchTarget)
+            .clip(FolioShapeTokens.small)
+            .background(containerColor)
+            .border(
+                width = 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                shape = FolioShapeTokens.small,
+            )
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.RadioButton,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = FolioSpacing.small),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+        ) {
+            Text(
+                text = marker,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlertInfoCallout(message: String) {
+    val semanticColors = LocalFolioSemanticColors.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = FolioShapeTokens.medium,
+        color = semanticColors.warningContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(FolioSpacing.medium),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+        ) {
+            Text(
+                text = "ⓘ",
+                style = MaterialTheme.typography.titleSmall,
+                color = semanticColors.warning,
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = semanticColors.warning,
+            )
+        }
+    }
+}
 
 @Composable
 private fun displayAlertUnit(unit: String): String =

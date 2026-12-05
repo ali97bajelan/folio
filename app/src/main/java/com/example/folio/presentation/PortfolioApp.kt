@@ -31,6 +31,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
@@ -453,6 +454,36 @@ fun PortfolioApp(
                         title = contextualTitle,
                         onBack = discardEditorOnBack,
                         backDescription = backDescription,
+                        actions = {
+                            if (isPriceAlertEditorRoute(currentRoute)) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = FolioShapeTokens.pill,
+                                    modifier = Modifier.padding(end = FolioSpacing.small),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(
+                                            horizontal = FolioSpacing.small,
+                                            vertical = FolioSpacing.extraSmall,
+                                        ),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Notifications,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(FolioIconSize.small),
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.price_alert_category),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        },
                     )
                 }
             },

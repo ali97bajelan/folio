@@ -427,6 +427,9 @@
     <string name="loan_error_net_proceeds">The loan amount must exceed the upfront payment and fees.</string>
     <string name="loan_error_rate_unavailable">The effective rate could not be calculated for these values.</string>
     <string name="price_alert_new">New alert</string>
+    <string name="price_alert_category">Price alert</string>
+    <string name="price_alert_use_current">Use current</string>
+    <string name="price_alert_target_value">Target value</string>
     <string name="price_alert_edit">Edit price alert</string>
     <string name="price_alert_details">Price alert</string>
     <string name="price_alert_set_from_asset">Set price alert</string>

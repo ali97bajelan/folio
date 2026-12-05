@@ -41,6 +41,8 @@ Widget-specific roles cover action targets and icons, card and row corners, comp
 
 `FolioTheme` maps the selected appearance to `FolioLightColorScheme` or `FolioDarkColorScheme`, `FolioTypography`, `FolioShapes`, and the matching semantic colors. Use `MaterialTheme` for component styling and `LocalFolioSemanticColors` for gain, loss, warning, disabled, border, and allocation roles. Use `FolioButtonRow` for paired form actions, with each button taking equal width.
 
+Use the `FolioPage` footer slot to keep form actions fixed while page content scrolls. Use `FolioSelector(labelAbove = true)` for an external selector label and `FolioField.suffix` for a trailing unit.
+
 ## Glance widgets
 
 `FolioWidgetTheme` adapts the same color and semantic tokens to Glance `ColorProvider` values. Widget layouts use `FolioWidgetTokens` for native Glance dimensions and type sizes while preserving their responsive breakpoints and financial text formatting.
