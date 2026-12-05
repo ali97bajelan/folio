@@ -364,12 +364,18 @@ fun <T> FolioChoiceChips(
     onSelected: (T) -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
+    centerHorizontally: Boolean = false,
     optionLabel: @Composable (T) -> String = { it.toString() },
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
         label?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+            modifier = if (centerHorizontally) Modifier.fillMaxWidth() else Modifier,
+            horizontalArrangement = if (centerHorizontally) {
+                Arrangement.spacedBy(FolioSpacing.small, Alignment.CenterHorizontally)
+            } else {
+                Arrangement.spacedBy(FolioSpacing.small)
+            },
             verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
         ) {
             options.forEach { option ->

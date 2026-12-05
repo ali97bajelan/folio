@@ -409,10 +409,6 @@ private fun RefreshIntervalOptions(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
                     Text(
-                        text = stringResource(R.string.widget_refresh_interval_custom_label),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Text(
                         text = customIntervalValue.toString(),
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center,
@@ -433,7 +429,8 @@ private fun RefreshIntervalOptions(
                                 if (useHours) MAX_CUSTOM_INTERVAL_HOURS else MAX_CUSTOM_INTERVAL_MINUTES,
                             )
                         },
-                        label = stringResource(R.string.widget_refresh_interval_custom_unit_label),
+                        modifier = Modifier.fillMaxWidth(),
+                        centerHorizontally = true,
                         optionLabel = { useHours ->
                             stringResource(
                                 if (useHours) {

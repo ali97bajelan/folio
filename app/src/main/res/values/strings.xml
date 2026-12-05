@@ -210,8 +210,6 @@
     <string name="widget_refresh_interval_1_hour">1 hour</string>
     <string name="widget_refresh_interval_custom">Custom</string>
     <string name="widget_refresh_interval_custom_title">Custom refresh interval</string>
-    <string name="widget_refresh_interval_custom_label">Number</string>
-    <string name="widget_refresh_interval_custom_unit_label">Unit</string>
     <string name="widget_refresh_interval_custom_minutes">Minutes</string>
     <string name="widget_refresh_interval_custom_hours">Hours</string>
     <string name="widget_refresh_interval_custom_confirm">Apply</string>

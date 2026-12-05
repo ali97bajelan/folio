@@ -139,8 +139,6 @@
     <string name="widget_refresh_interval_1_hour">۱ ساعت</string>
     <string name="widget_refresh_interval_custom">دلخواه</string>
     <string name="widget_refresh_interval_custom_title">بازهٔ تازه‌سازی دلخواه</string>
-    <string name="widget_refresh_interval_custom_label">تعداد</string>
-    <string name="widget_refresh_interval_custom_unit_label">واحد</string>
     <string name="widget_refresh_interval_custom_minutes">دقیقه</string>
     <string name="widget_refresh_interval_custom_hours">ساعت</string>
     <string name="widget_refresh_interval_custom_confirm">اعمال</string>
