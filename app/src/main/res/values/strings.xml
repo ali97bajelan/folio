@@ -450,6 +450,7 @@
     <string name="price_alert_at_or_above">At or above</string>
     <string name="price_alert_at_or_below">At or below</string>
     <string name="price_alert_threshold_label">Target value (%1$s)</string>
+    <string name="price_alert_delta_from_last_price">%1$s from last price</string>
     <string name="price_alert_formula_value">Formula value (unitless)</string>
     <string name="price_alert_condition_required">Choose At or above or At or below.</string>
     <string name="price_alert_unit_after_quote">unit after first quote</string>

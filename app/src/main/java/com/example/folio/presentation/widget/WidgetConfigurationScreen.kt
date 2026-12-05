@@ -67,6 +67,7 @@ import com.example.folio.presentation.design.FolioChoiceChips
 import com.example.folio.presentation.design.FolioIconAction
 import com.example.folio.presentation.design.FolioIconSize
 import com.example.folio.presentation.design.FolioListRow
+import com.example.folio.presentation.design.FolioMinimumTouchTarget
 import com.example.folio.presentation.design.FolioMessageKind
 import com.example.folio.presentation.design.FolioPage
 import com.example.folio.presentation.design.FolioTopBar
@@ -612,6 +613,12 @@ private fun AssetOptions(
     }
 }
 
+private const val MAX_VISIBLE_WIDGET_ITEMS = 5
+private val MAX_WIDGET_ITEM_LIST_HEIGHT =
+    FolioMinimumTouchTarget * MAX_VISIBLE_WIDGET_ITEMS.toFloat() +
+        FolioSpacing.extraSmall * (MAX_VISIBLE_WIDGET_ITEMS * 2).toFloat() +
+        FolioSpacing.small * (MAX_VISIBLE_WIDGET_ITEMS - 1).toFloat()
+
 @Composable
 private fun WidgetItemList(
     modifier: Modifier = Modifier,
@@ -654,7 +661,7 @@ private fun WidgetItemList(
         state = listState,
         modifier = (if (bounded) Modifier.weight(1f, fill = false) else Modifier)
             .fillMaxWidth()
-            .heightIn(max = 360.dp)
+            .heightIn(max = MAX_WIDGET_ITEM_LIST_HEIGHT)
             .drawWithContent {
                 drawContent()
 

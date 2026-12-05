@@ -3,6 +3,7 @@ package com.example.folio.presentation.alert
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +37,12 @@ import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioMessageKind
 import com.example.folio.presentation.design.FolioSelector
+import com.example.folio.presentation.design.LocalFolioSemanticColors
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
+import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -214,6 +220,15 @@ fun PriceAlertEditor(
         }
 
         val target = editor.targetOption?.target
+        val parsed = target?.let { parseAlertThreshold(editor.thresholdText, locale, it) }
+        val lastPrice = editor.targetOption?.latestValue?.takeIf {
+            target is PriceAlertTarget.Market && it.signum() > 0
+        }
+        val deltaFromLastPrice = (parsed as? AlertThresholdResult.Valid)?.value?.let { threshold ->
+            lastPrice?.let { price ->
+                threshold.subtract(price).divide(price, MathContext.DECIMAL64)
+            }
+        }
         FolioField(
             value = editor.thresholdText,
             onValueChange = viewModel::updateThreshold,
@@ -226,6 +241,25 @@ fun PriceAlertEditor(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             supportingText = editor.thresholdError?.let { stringResource(thresholdErrorString(it)) },
         )
+        deltaFromLastPrice?.let { delta ->
+            val semanticColors = LocalFolioSemanticColors.current
+            val deltaColor = when (editor.condition) {
+                PriceAlertCondition.AT_OR_ABOVE -> semanticColors.gain
+                PriceAlertCondition.AT_OR_BELOW -> semanticColors.loss
+                null -> if (delta.signum() >= 0) semanticColors.gain else semanticColors.loss
+            }
+            Text(
+                text = stringResource(
+                    R.string.price_alert_delta_from_last_price,
+                    formatAlertDelta(delta, locale),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = FolioSpacing.small, top = FolioSpacing.extraSmall),
+                style = MaterialTheme.typography.bodySmall,
+                color = deltaColor,
+            )
+        }
 
         if (target is PriceAlertTarget.Formula) {
             FolioStateMessage(
@@ -263,7 +297,6 @@ fun PriceAlertEditor(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        val parsed = target?.let { parseAlertThreshold(editor.thresholdText, locale, it) }
         val freshValue = (editor.targetOption?.preview as? AlertObservationResult.Ready)?.value
         if (
             target != null &&
@@ -348,6 +381,16 @@ private fun alertDateTime(value: Instant, locale: Locale): String =
     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", locale)
         .withZone(ZoneId.systemDefault())
         .format(value)
+
+private fun formatAlertDelta(delta: BigDecimal, locale: Locale): String {
+    val formatter = NumberFormat.getPercentInstance(locale).apply {
+        minimumFractionDigits = 0
+        maximumFractionDigits = 2
+        roundingMode = RoundingMode.HALF_UP
+    }
+    val formatted = formatter.format(delta)
+    return if (delta.signum() > 0) "+$formatted" else formatted
+}
 
 private fun waitReasonString(reason: com.example.folio.data.alert.AlertObservationWaitReason?): Int =
     when (reason) {

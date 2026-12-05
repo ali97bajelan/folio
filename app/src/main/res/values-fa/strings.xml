@@ -379,6 +379,7 @@
     <string name="price_alert_at_or_above">برابر یا بیشتر از</string>
     <string name="price_alert_at_or_below">برابر یا کمتر از</string>
     <string name="price_alert_threshold_label">مقدار هدف (%1$s)</string>
+    <string name="price_alert_delta_from_last_price">%1$s نسبت به آخرین قیمت</string>
     <string name="price_alert_formula_value">مقدار فرمول (بدون واحد)</string>
     <string name="price_alert_condition_required">شرط «برابر یا بیشتر» یا «برابر یا کمتر» را انتخاب کنید.</string>
     <string name="price_alert_unit_after_quote">واحد پس از دریافت قیمت</string>
