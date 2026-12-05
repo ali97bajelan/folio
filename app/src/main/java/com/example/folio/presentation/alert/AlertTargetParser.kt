@@ -1,5 +1,6 @@
 package com.example.folio.presentation.alert
 
+import com.example.folio.data.alert.PriceAlertCondition
 import com.example.folio.data.alert.PriceAlertTarget
 import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
@@ -11,6 +12,8 @@ enum class AlertThresholdError {
     INVALID_NUMBER,
     AMBIGUOUS_GROUPING,
     MUST_BE_POSITIVE,
+    MUST_EXCEED_CURRENT_PRICE,
+    MUST_BE_BELOW_CURRENT_PRICE,
     UNKNOWN_MARKET_CURRENCY,
 }
 
@@ -91,6 +94,25 @@ fun parseAlertThreshold(
     }
 
     return AlertThresholdResult.Valid(value)
+}
+
+internal fun alertThresholdDirectionError(
+    target: PriceAlertTarget,
+    condition: PriceAlertCondition?,
+    threshold: BigDecimal,
+    currentPrice: BigDecimal?,
+): AlertThresholdError? {
+    if (target !is PriceAlertTarget.Market || currentPrice == null || currentPrice.signum() <= 0) {
+        return null
+    }
+
+    return when (condition) {
+        PriceAlertCondition.AT_OR_ABOVE ->
+            AlertThresholdError.MUST_EXCEED_CURRENT_PRICE.takeIf { threshold < currentPrice }
+        PriceAlertCondition.AT_OR_BELOW ->
+            AlertThresholdError.MUST_BE_BELOW_CURRENT_PRICE.takeIf { threshold > currentPrice }
+        null -> null
+    }
 }
 
 internal fun formatAlertValue(value: BigDecimal, locale: Locale = Locale.getDefault()): String =

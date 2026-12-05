@@ -459,6 +459,8 @@
     <string name="price_alert_threshold_invalid">Enter a plain decimal value.</string>
     <string name="price_alert_threshold_grouping">Do not use digit grouping separators.</string>
     <string name="price_alert_threshold_positive">Market price targets must be greater than zero.</string>
+    <string name="price_alert_threshold_must_exceed_current">For an At or above alert, the target must be above the current price.</string>
+    <string name="price_alert_threshold_must_be_below_current">For an At or below alert, the target must be below the current price.</string>
     <string name="price_alert_formula_snapshot_note">This alert keeps this saved formula and its inputs, even if the Market Watch item later changes or is removed.</string>
     <string name="price_alert_may_trigger_next_check">The latest fresh value already meets this condition. The next successful check may trigger the alert.</string>
     <string name="price_alert_schedule_guidance">Android and network availability can delay checks. Reopen Folio after force-stopping it to resume monitoring.</string>

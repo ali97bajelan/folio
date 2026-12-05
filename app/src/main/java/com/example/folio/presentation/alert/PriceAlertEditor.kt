@@ -229,6 +229,22 @@ fun PriceAlertEditor(
                 threshold.subtract(price).divide(price, MathContext.DECIMAL64)
             }
         }
+        val thresholdDirectionError = target?.let { selectedTarget ->
+            (parsed as? AlertThresholdResult.Valid)?.let {
+                alertThresholdDirectionError(
+                    target = selectedTarget,
+                    condition = editor.condition,
+                    threshold = it.value,
+                    currentPrice = lastPrice,
+                )
+            }
+        }
+        val visibleThresholdError = editor.thresholdError
+            ?.takeUnless {
+                it == AlertThresholdError.MUST_EXCEED_CURRENT_PRICE ||
+                    it == AlertThresholdError.MUST_BE_BELOW_CURRENT_PRICE
+            }
+            ?: thresholdDirectionError
         FolioField(
             value = editor.thresholdText,
             onValueChange = viewModel::updateThreshold,
@@ -237,9 +253,9 @@ fun PriceAlertEditor(
                 targetUnit(editor.targetOption),
             ),
             modifier = Modifier.fillMaxWidth(),
-            isError = editor.thresholdError != null,
+            isError = visibleThresholdError != null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            supportingText = editor.thresholdError?.let { stringResource(thresholdErrorString(it)) },
+            supportingText = visibleThresholdError?.let { stringResource(thresholdErrorString(it)) },
         )
         deltaFromLastPrice?.let { delta ->
             val semanticColors = LocalFolioSemanticColors.current
@@ -332,7 +348,9 @@ fun PriceAlertEditor(
                 text = stringResource(R.string.price_alert_save),
                 onClick = { scope.launch { viewModel.save(locale) } },
                 modifier = Modifier.weight(1f),
-                enabled = editor.targetOption?.canSave == true && editor.thresholdText.isNotBlank(),
+                enabled = editor.targetOption?.canSave == true &&
+                    editor.thresholdText.isNotBlank() &&
+                    thresholdDirectionError == null,
             )
         }
     }
@@ -410,5 +428,9 @@ private fun thresholdErrorString(error: AlertThresholdError): Int =
         AlertThresholdError.INVALID_NUMBER -> R.string.price_alert_threshold_invalid
         AlertThresholdError.AMBIGUOUS_GROUPING -> R.string.price_alert_threshold_grouping
         AlertThresholdError.MUST_BE_POSITIVE -> R.string.price_alert_threshold_positive
+        AlertThresholdError.MUST_EXCEED_CURRENT_PRICE ->
+            R.string.price_alert_threshold_must_exceed_current
+        AlertThresholdError.MUST_BE_BELOW_CURRENT_PRICE ->
+            R.string.price_alert_threshold_must_be_below_current
         AlertThresholdError.UNKNOWN_MARKET_CURRENCY -> R.string.price_alert_currency_waiting
     }

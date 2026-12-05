@@ -388,6 +388,8 @@
     <string name="price_alert_threshold_invalid">یک عدد اعشاری ساده وارد کنید.</string>
     <string name="price_alert_threshold_grouping">از جداکنندهٔ هزارگان استفاده نکنید.</string>
     <string name="price_alert_threshold_positive">هدف قیمت بازار باید بزرگ‌تر از صفر باشد.</string>
+    <string name="price_alert_threshold_must_exceed_current">برای هشدار «برابر یا بیشتر»، مقدار هدف باید از قیمت فعلی بالاتر باشد.</string>
+    <string name="price_alert_threshold_must_be_below_current">برای هشدار «برابر یا کمتر»، مقدار هدف باید از قیمت فعلی پایین‌تر باشد.</string>
     <string name="price_alert_formula_snapshot_note">این هشدار همین فرمول و ورودی‌های ذخیره‌شده را نگه می‌دارد، حتی اگر مورد دیده‌بان بازار تغییر کند یا حذف شود.</string>
     <string name="price_alert_may_trigger_next_check">آخرین مقدار تازه با این شرط سازگار است. بررسی موفق بعدی ممکن است هشدار را فعال کند.</string>
     <string name="price_alert_schedule_guidance">اندروید و اتصال شبکه ممکن است بررسی‌ها را به تأخیر بیندازند. پس از توقف اجباری برنامه، فولیو را دوباره باز کنید تا پایش ادامه یابد.</string>

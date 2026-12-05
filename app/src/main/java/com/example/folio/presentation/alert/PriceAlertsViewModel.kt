@@ -487,7 +487,13 @@ class PriceAlertsViewModel(
 
     fun updateCondition(value: PriceAlertCondition) {
         _state.update { current ->
-            current.copy(editor = current.editor?.copy(condition = value, conditionError = false))
+            current.copy(
+                editor = current.editor?.copy(
+                    condition = value,
+                    conditionError = false,
+                    thresholdError = null,
+                ),
+            )
         }
     }
 
@@ -539,6 +545,16 @@ class PriceAlertsViewModel(
             }
 
             is AlertThresholdResult.Valid -> {
+                val directionError = alertThresholdDirectionError(
+                    target = target,
+                    condition = condition,
+                    threshold = parsed.value,
+                    currentPrice = option.latestValue,
+                )
+                if (directionError != null) {
+                    _state.update { it.copy(editor = editor.copy(thresholdError = directionError)) }
+                    return
+                }
                 when (
                     val result = store.save(
                         PriceAlertDraft(
