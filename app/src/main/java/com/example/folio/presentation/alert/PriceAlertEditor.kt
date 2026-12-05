@@ -257,6 +257,26 @@ fun PriceAlertEditor(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             supportingText = visibleThresholdError?.let { stringResource(thresholdErrorString(it)) },
         )
+        if (target is PriceAlertTarget.Market && lastPrice != null && lastPrice.signum() > 0) {
+            FolioChoiceChips(
+                options = AlertPercentageSuggestions,
+                selected = null,
+                onSelected = { percentage ->
+                    val change = alertPercentageChange(percentage)
+                    val condition = if (percentage > 0) {
+                        PriceAlertCondition.AT_OR_ABOVE
+                    } else {
+                        PriceAlertCondition.AT_OR_BELOW
+                    }
+                    viewModel.updateCondition(condition)
+                    val suggestedTarget = lastPrice.multiply(BigDecimal.ONE.add(change))
+                    viewModel.updateThreshold(formatAlertValue(suggestedTarget, locale))
+                },
+                optionLabel = { percentage ->
+                    formatAlertDelta(alertPercentageChange(percentage), locale).removePrefix("+")
+                },
+            )
+        }
         deltaFromLastPrice?.let { delta ->
             val semanticColors = LocalFolioSemanticColors.current
             val deltaColor = when (editor.condition) {
@@ -355,6 +375,11 @@ fun PriceAlertEditor(
         }
     }
 }
+
+private val AlertPercentageSuggestions = listOf(-5, -2, 2, 5)
+
+private fun alertPercentageChange(percentage: Int): BigDecimal =
+    BigDecimal.valueOf(percentage.toLong()).movePointLeft(2)
 
 @Composable
 private fun targetUnit(option: PriceAlertTargetOption?): String =
