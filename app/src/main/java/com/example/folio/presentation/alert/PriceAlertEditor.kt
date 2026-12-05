@@ -471,6 +471,7 @@ fun PriceAlertEditor(
                     viewModel.updateThreshold(formatAlertValue(suggestedTarget, locale))
                 },
                 modifier = Modifier.fillMaxWidth(),
+                equalWidth = true,
                 optionLabel = { percentage ->
                     formatAlertDelta(alertPercentageChange(percentage), locale).removePrefix("+")
                 },

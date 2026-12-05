@@ -377,26 +377,45 @@ fun <T> FolioChoiceChips(
     modifier: Modifier = Modifier,
     label: String? = null,
     centerHorizontally: Boolean = false,
+    equalWidth: Boolean = false,
     optionLabel: @Composable (T) -> String = { it.toString() },
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
         label?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
-        FlowRow(
-            modifier = if (centerHorizontally) Modifier.fillMaxWidth() else Modifier,
-            horizontalArrangement = if (centerHorizontally) {
-                Arrangement.spacedBy(FolioSpacing.small, Alignment.CenterHorizontally)
-            } else {
-                Arrangement.spacedBy(FolioSpacing.small)
-            },
-            verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
-        ) {
-            options.forEach { option ->
-                FilterChip(
-                    selected = option == selected,
-                    onClick = { onSelected(option) },
-                    label = { Text(optionLabel(option)) },
-                    modifier = Modifier.heightIn(min = FolioMinimumTouchTarget),
-                )
+        if (equalWidth) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+            ) {
+                options.forEach { option ->
+                    FilterChip(
+                        selected = option == selected,
+                        onClick = { onSelected(option) },
+                        label = { Text(optionLabel(option)) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = FolioMinimumTouchTarget),
+                    )
+                }
+            }
+        } else {
+            FlowRow(
+                modifier = if (centerHorizontally) Modifier.fillMaxWidth() else Modifier,
+                horizontalArrangement = if (centerHorizontally) {
+                    Arrangement.spacedBy(FolioSpacing.small, Alignment.CenterHorizontally)
+                } else {
+                    Arrangement.spacedBy(FolioSpacing.small)
+                },
+                verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+            ) {
+                options.forEach { option ->
+                    FilterChip(
+                        selected = option == selected,
+                        onClick = { onSelected(option) },
+                        label = { Text(optionLabel(option)) },
+                        modifier = Modifier.heightIn(min = FolioMinimumTouchTarget),
+                    )
+                }
             }
         }
     }
