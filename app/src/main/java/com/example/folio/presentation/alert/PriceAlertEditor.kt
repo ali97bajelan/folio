@@ -405,14 +405,10 @@ fun PriceAlertEditor(
             Spacer(Modifier.weight(1f))
             deltaFromLastPrice?.let { delta ->
                 val semanticColors = LocalFolioSemanticColors.current
-                val (deltaColor, deltaContainer) = when (editor.condition) {
-                    PriceAlertCondition.AT_OR_ABOVE -> semanticColors.gain to semanticColors.gainContainer
-                    PriceAlertCondition.AT_OR_BELOW -> semanticColors.loss to semanticColors.lossContainer
-                    null -> if (delta.signum() >= 0) {
-                        semanticColors.gain to semanticColors.gainContainer
-                    } else {
-                        semanticColors.loss to semanticColors.lossContainer
-                    }
+                val (deltaColor, deltaContainer) = when {
+                    delta.signum() > 0 -> semanticColors.gain to semanticColors.gainContainer
+                    delta.signum() < 0 -> semanticColors.loss to semanticColors.lossContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant to MaterialTheme.colorScheme.surfaceVariant
                 }
                 Surface(
                     shape = FolioShapeTokens.pill,
@@ -456,6 +452,7 @@ fun PriceAlertEditor(
             },
         )
         if (target is PriceAlertTarget.Market && lastPrice != null) {
+            Spacer(Modifier.height(FolioSpacing.small))
             FolioChoiceChips(
                 options = AlertPercentageSuggestions,
                 selected = null,
