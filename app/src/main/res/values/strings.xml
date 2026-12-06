@@ -399,6 +399,11 @@
     <string name="loan_calculator_entry">Loan calculator</string>
     <string name="loan_calculator_hint">Estimate the effective cost of a loan after upfront payments and fees.</string>
     <string name="loan_calculator_title">Effective loan rate calculator</string>
+    <string name="loan_inflation_title">Iran consumer inflation · 12-month average</string>
+    <string name="loan_inflation_loading">Loading inflation…</string>
+    <string name="loan_inflation_unavailable">Inflation is unavailable.</string>
+    <string name="loan_inflation_retry">Retry</string>
+    <string name="loan_inflation_source">Statistical Centre of Iran · %1$s</string>
     <string name="loan_inputs_title">Loan information</string>
     <string name="loan_label_loan_amount">Loan amount</string>
     <string name="loan_label_upfront_payment">Upfront payment (subscription cost)</string>

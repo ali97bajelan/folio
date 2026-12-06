@@ -12,6 +12,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -33,6 +35,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.text.KeyboardOptions
 import com.example.folio.R
+import com.example.folio.data.network.IranInflation
+import com.example.folio.data.network.fetchIranInflation
+import kotlinx.coroutines.CancellationException
 import com.example.folio.util.withEnglishDigits
 import com.example.folio.presentation.design.FolioCard
 import com.example.folio.presentation.design.FolioElevation
@@ -76,6 +81,21 @@ internal fun LoanCalculatorScreen() {
         }
     }
     val moneyInputTransformation = remember(locale) { groupedLoanInputTransformation(locale) }
+
+    var inflation by remember { mutableStateOf<IranInflation?>(null) }
+    var inflationLoading by remember { mutableStateOf(true) }
+    var inflationRetry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(inflationRetry) {
+        inflationLoading = true
+        inflation = try {
+            fetchIranInflation()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        inflationLoading = false
+    }
 
     var loanAmount by rememberSaveable { mutableStateOf("100000000") }
     var upfrontPayment by rememberSaveable { mutableStateOf("15000000") }
@@ -172,6 +192,35 @@ internal fun LoanCalculatorScreen() {
         contentTopSpacing = FolioSpacing.small,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.large)) {
+            FolioCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.loan_inflation_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(FolioSpacing.extraSmall))
+                val currentInflation = inflation
+                when {
+                    inflationLoading -> Text(stringResource(R.string.loan_inflation_loading), style = MaterialTheme.typography.bodyMedium)
+                    currentInflation != null -> {
+                        FolioFinancialValue(
+                            value = percentFormatter.format(currentInflation.percent / 100.0),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Text(
+                            text = stringResource(R.string.loan_inflation_source, currentInflation.period),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    else -> {
+                        Text(stringResource(R.string.loan_inflation_unavailable), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { inflationRetry++ }) {
+                            Text(stringResource(R.string.loan_inflation_retry))
+                        }
+                    }
+                }
+            }
             FolioCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(R.string.loan_inputs_title),

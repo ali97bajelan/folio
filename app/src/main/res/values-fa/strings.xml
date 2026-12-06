@@ -328,6 +328,11 @@
     <string name="loan_calculator_entry">محاسبه‌گر وام</string>
     <string name="loan_calculator_hint">هزینهٔ واقعی وام را با درنظرگرفتن پیش‌پرداخت و کارمزد برآورد کنید.</string>
     <string name="loan_calculator_title">محاسبه‌گر نرخ مؤثر وام</string>
+    <string name="loan_inflation_title">تورم مصرف‌کننده ایران · میانگین ۱۲ ماهه</string>
+    <string name="loan_inflation_loading">در حال دریافت نرخ تورم…</string>
+    <string name="loan_inflation_unavailable">نرخ تورم در دسترس نیست.</string>
+    <string name="loan_inflation_retry">تلاش دوباره</string>
+    <string name="loan_inflation_source">مرکز آمار ایران · %1$s</string>
     <string name="loan_inputs_title">اطلاعات وام</string>
     <string name="loan_label_loan_amount">مبلغ وام</string>
     <string name="loan_label_upfront_payment">پیش‌پرداخت (هزینه اشتراک)</string>
