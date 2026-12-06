@@ -24,8 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.text.KeyboardOptions
 import com.example.folio.R
@@ -40,6 +44,7 @@ import com.example.folio.presentation.design.FolioShapeTokens
 import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioTheme
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -69,10 +74,11 @@ internal fun LoanCalculatorScreen() {
             isGroupingUsed = false
         }
     }
+    val moneyInputTransformation = remember(locale) { groupedLoanInputTransformation(locale) }
 
-    var loanAmount by rememberSaveable { mutableStateOf("100,000,000") }
-    var upfrontPayment by rememberSaveable { mutableStateOf("15,000,000") }
-    var installmentAmount by rememberSaveable { mutableStateOf("9,400,000") }
+    var loanAmount by rememberSaveable { mutableStateOf("100000000") }
+    var upfrontPayment by rememberSaveable { mutableStateOf("15000000") }
+    var installmentAmount by rememberSaveable { mutableStateOf("9400000") }
     var installmentCount by rememberSaveable { mutableStateOf("12") }
     var purchaseFee by rememberSaveable { mutableStateOf("0") }
     var error by rememberSaveable { mutableStateOf<LoanCalculatorError?>(null) }
@@ -112,11 +118,11 @@ internal fun LoanCalculatorScreen() {
     }
 
     fun calculate() {
-        val loan = parseLoanCalculatorNumber(loanAmount)
-        val upfront = parseLoanCalculatorNumber(upfrontPayment)
-        val installment = parseLoanCalculatorNumber(installmentAmount)
-        val monthsValue = parseLoanCalculatorNumber(installmentCount)
-        val feePercent = parseLoanCalculatorNumber(purchaseFee)
+        val loan = parseLoanCalculatorNumber(loanAmount, locale)
+        val upfront = parseLoanCalculatorNumber(upfrontPayment, locale)
+        val installment = parseLoanCalculatorNumber(installmentAmount, locale)
+        val monthsValue = parseLoanCalculatorNumber(installmentCount, locale)
+        val feePercent = parseLoanCalculatorNumber(purchaseFee, locale)
         val months = monthsValue
             ?.takeIf { (it >= 1.0) && (it <= Int.MAX_VALUE.toDouble()) && ((it % 1.0) == 0.0) }
             ?.toInt()
@@ -178,6 +184,7 @@ internal fun LoanCalculatorScreen() {
                     label = stringResource(R.string.loan_label_loan_amount),
                     unit = stringResource(R.string.loan_unit_toman),
                     keyboardType = KeyboardType.Number,
+                    visualTransformation = moneyInputTransformation,
                 )
                 LoanCalculatorField(
                     value = upfrontPayment,
@@ -185,6 +192,7 @@ internal fun LoanCalculatorScreen() {
                     label = stringResource(R.string.loan_label_upfront_payment),
                     unit = stringResource(R.string.loan_unit_toman),
                     keyboardType = KeyboardType.Number,
+                    visualTransformation = moneyInputTransformation,
                 )
                 LoanCalculatorField(
                     value = installmentAmount,
@@ -192,6 +200,7 @@ internal fun LoanCalculatorScreen() {
                     label = stringResource(R.string.loan_label_installment_amount),
                     unit = stringResource(R.string.loan_unit_toman),
                     keyboardType = KeyboardType.Number,
+                    visualTransformation = moneyInputTransformation,
                 )
                 LoanCalculatorField(
                     value = installmentCount,
@@ -307,6 +316,7 @@ private fun LoanCalculatorField(
     label: String,
     unit: String,
     keyboardType: KeyboardType,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     FolioField(
         value = value,
@@ -315,6 +325,7 @@ private fun LoanCalculatorField(
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        visualTransformation = visualTransformation,
         trailingIcon = {
             Text(
                 text = unit,
@@ -323,6 +334,67 @@ private fun LoanCalculatorField(
             )
         },
     )
+}
+
+/** Displays grouping separators while keeping the stored text and caret offsets unformatted. */
+private fun groupedLoanInputTransformation(locale: Locale): VisualTransformation {
+    val symbols = DecimalFormatSymbols.getInstance(locale)
+    val groupingSeparator = symbols.groupingSeparator
+    val decimalSeparators = setOf('.', '\u066B', symbols.decimalSeparator) - groupingSeparator
+    val groupingSeparators = setOf(',', '\u066C', groupingSeparator) - decimalSeparators
+
+    return VisualTransformation { text ->
+        val original = text.text
+        val decimalIndex = original.indexOfFirst { it in decimalSeparators }
+        val integerEnd = if (decimalIndex < 0) original.length else decimalIndex
+        val integerStart = when (original.firstOrNull()) {
+            '+', '-', '\u2212' -> 1
+            else -> 0
+        }
+        val integerDigitCount = (integerStart until integerEnd).count { original[it].isLoanDigit() }
+        val transformed = StringBuilder(original.length + (integerDigitCount / 3))
+        val originalToTransformed = IntArray(original.length + 1)
+        val transformedToOriginal = mutableListOf(0)
+        var digitsSeen = 0
+
+        original.forEachIndexed { index, character ->
+            originalToTransformed[index] = transformed.length
+            val isIntegerCharacter = (index >= integerStart) && (index < integerEnd)
+            if (isIntegerCharacter && (character in groupingSeparators)) {
+                originalToTransformed[index + 1] = transformed.length
+                transformedToOriginal[transformed.length] = index + 1
+            } else {
+                transformed.append(character)
+                transformedToOriginal += index + 1
+                if (isIntegerCharacter && character.isLoanDigit()) {
+                    digitsSeen++
+                    val digitsRemaining = integerDigitCount - digitsSeen
+                    val needsGroupingSeparator = (digitsRemaining > 0) && ((digitsRemaining % 3) == 0)
+                    if (needsGroupingSeparator) {
+                        transformed.append(groupingSeparator)
+                        transformedToOriginal += index + 1
+                    }
+                }
+                originalToTransformed[index + 1] = transformed.length
+            }
+        }
+
+        TransformedText(
+            text = AnnotatedString(transformed.toString()),
+            offsetMapping = object : OffsetMapping {
+                override fun originalToTransformed(offset: Int): Int =
+                    originalToTransformed[offset.coerceIn(0, original.length)]
+
+                override fun transformedToOriginal(offset: Int): Int =
+                    transformedToOriginal[offset.coerceIn(0, transformedToOriginal.lastIndex)]
+            },
+        )
+    }
+}
+
+private fun Char.isLoanDigit(): Boolean = when (this) {
+    in '0'..'9', in '\u0660'..'\u0669', in '\u06F0'..'\u06F9' -> true
+    else -> false
 }
 
 @Composable

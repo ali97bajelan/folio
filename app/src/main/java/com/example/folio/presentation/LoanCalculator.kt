@@ -1,5 +1,7 @@
 package com.example.folio.presentation
 
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import kotlin.math.expm1
 import kotlin.math.ln1p
 import kotlin.math.nextUp
@@ -38,18 +40,24 @@ internal enum class LoanCalculatorError {
 }
 
 /** Parses a well-formed number typed with Latin, Persian, or Arabic-Indic digits. */
-internal fun parseLoanCalculatorNumber(text: String): Double? {
+internal fun parseLoanCalculatorNumber(
+    text: String,
+    locale: Locale = Locale.getDefault(),
+): Double? {
     if (text.isBlank()) return null
 
+    val symbols = DecimalFormatSymbols.getInstance(locale)
+    val decimalSeparators = setOf('.', '\u066B', symbols.decimalSeparator) - symbols.groupingSeparator
+    val groupingSeparators = setOf(',', '\u066C', symbols.groupingSeparator) - decimalSeparators
     val normalized = StringBuilder()
     for (character in text.trim()) {
         val normalizedCharacter = when (character) {
             in '0'..'9' -> character
             in '\u06F0'..'\u06F9' -> ('0'.code + (character.code - '\u06F0'.code)).toChar()
             in '\u0660'..'\u0669' -> ('0'.code + (character.code - '\u0660'.code)).toChar()
-            '\u066B' -> '.'
             '\u2212' -> '-'
-            ',', '\u066C', '.', '+', '-' -> character
+            in decimalSeparators -> '.'
+            in groupingSeparators, '+', '-' -> character
             else -> return null
         }
         normalized.append(normalizedCharacter)
@@ -67,15 +75,9 @@ internal fun parseLoanCalculatorNumber(text: String): Double? {
     if (fractionalPart.any { !it.isAsciiDigit() }) return null
     if (integerPart.isEmpty() && fractionalPart.isEmpty()) return null
 
-    val hasCommaGrouping = ',' in integerPart
-    val hasArabicGrouping = '\u066C' in integerPart
-    if (hasCommaGrouping && hasArabicGrouping) return null
-
-    val groupingSeparator = when {
-        hasCommaGrouping -> ','
-        hasArabicGrouping -> '\u066C'
-        else -> null
-    }
+    val usedGroupingSeparators = groupingSeparators.filter { it in integerPart }
+    if (usedGroupingSeparators.size > 1) return null
+    val groupingSeparator = usedGroupingSeparators.firstOrNull()
     val integerDigits = if (groupingSeparator == null) {
         if (integerPart.any { !it.isAsciiDigit() }) return null
         integerPart
