@@ -60,6 +60,7 @@ import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioMessageKind
 import com.example.folio.presentation.design.FolioSelector
 import com.example.folio.presentation.design.LocalFolioSemanticColors
+import com.example.folio.util.withEnglishDigits
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.MathContext
@@ -702,12 +703,12 @@ private fun quoteAge(quotedAt: Instant, now: Instant): String {
 }
 
 private fun alertDateTime(value: Instant, locale: Locale): String =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", locale)
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", locale.withEnglishDigits())
         .withZone(ZoneId.systemDefault())
         .format(value)
 
 private fun formatAlertDelta(delta: BigDecimal, locale: Locale): String {
-    val formatter = NumberFormat.getPercentInstance(locale).apply {
+    val formatter = NumberFormat.getPercentInstance(locale.withEnglishDigits()).apply {
         minimumFractionDigits = 0
         maximumFractionDigits = 2
         roundingMode = RoundingMode.HALF_UP

@@ -6,6 +6,7 @@ import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.Locale
+import com.example.folio.util.withEnglishDigits
 
 enum class AlertThresholdError {
     REQUIRED,
@@ -116,7 +117,7 @@ internal fun alertThresholdDirectionError(
 }
 
 internal fun formatAlertValue(value: BigDecimal, locale: Locale = Locale.getDefault()): String =
-    NumberFormat.getNumberInstance(locale).apply {
+    NumberFormat.getNumberInstance(locale.withEnglishDigits()).apply {
         isGroupingUsed = false
         maximumFractionDigits = value.stripTrailingZeros().scale().coerceAtLeast(0)
     }.format(value)

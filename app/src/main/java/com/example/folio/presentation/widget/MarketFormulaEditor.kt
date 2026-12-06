@@ -26,6 +26,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import com.example.folio.util.toEnglishDigits
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
@@ -52,8 +53,8 @@ internal fun MarketFormulaEditor(
     val formulaLabel = stringResource(R.string.widget_formula_expression)
     Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
         OutlinedTextField(
-            value = draft.name,
-            onValueChange = onNameChanged,
+            value = draft.name.toEnglishDigits(),
+            onValueChange = { onNameChanged(it.toEnglishDigits()) },
             label = { Text(stringResource(R.string.widget_formula_name)) },
             singleLine = true,
             isError = draft.name.isBlank() || draft.name.length > 40,
@@ -68,12 +69,12 @@ internal fun MarketFormulaEditor(
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             OutlinedTextField(
                 value = TextFieldValue(
-                    text = draft.expression,
+                    text = draft.expression.toEnglishDigits(),
                     selection = TextRange(draft.cursor.coerceIn(0, draft.expression.length)),
                 ),
                 onValueChange = { value ->
                     onExpressionChanged(
-                        normalizeFormulaInput(value.text),
+                        normalizeFormulaInput(value.text.toEnglishDigits()),
                         value.selection.start,
                     )
                 },

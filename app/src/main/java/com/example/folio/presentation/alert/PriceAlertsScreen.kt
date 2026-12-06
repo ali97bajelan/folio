@@ -60,6 +60,7 @@ import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioDialog
 import com.example.folio.presentation.design.LocalFolioSemanticColors
+import com.example.folio.util.withEnglishDigits
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.Instant
@@ -602,7 +603,7 @@ private fun displayAlertUnit(unit: String): String =
     }
 
 private fun alertDateTime(value: Instant): String =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.getDefault())
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.getDefault().withEnglishDigits())
         .withZone(ZoneId.systemDefault())
         .format(value)
 

@@ -62,6 +62,7 @@ import com.example.folio.presentation.ThemePreferences
 import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioWidgetTokens
 import com.example.folio.presentation.design.isolateFinancialText
+import com.example.folio.util.withEnglishDigits
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -1084,7 +1085,8 @@ private fun MarketWatchChangeChip(
 
 private fun formatAssetPriceChange(context: Context, change: java.math.BigDecimal?): String? {
     if (change == null) return null
-    val formatter = java.text.NumberFormat.getNumberInstance(Locale.getDefault()).apply {
+    val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
+    val formatter = java.text.NumberFormat.getNumberInstance(locale.withEnglishDigits()).apply {
         minimumFractionDigits = 2
         maximumFractionDigits = 2
     }
@@ -1247,7 +1249,7 @@ private fun formatAssetPriceHeaderTimestamp(
     if (quotedAt == null) return null
 
     val zone = ZoneId.systemDefault()
-    val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
+    val locale = (context.resources.configuration.locales[0] ?: Locale.getDefault()).withEnglishDigits()
     val quoteTime = quotedAt.atZone(zone)
     val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", locale)
         .withDecimalStyle(DecimalStyle.of(locale))

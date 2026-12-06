@@ -310,9 +310,9 @@
     <string name="widget_market_add_prompt">برای افزودن، دارایی را انتخاب و تأیید کنید.</string>
     <string name="widget_market_duplicate">%1$s از قبل انتخاب شده است.</string>
     <string name="widget_asset_price_row_title">%1$s : %2$s</string>
-    <string name="widget_asset_price_preview_row_one">BTC · ۶۷٬۲۵۰ USDT</string>
-    <string name="widget_asset_price_preview_row_two">ETH · ۳٬۴۲۰ USDT</string>
-    <string name="widget_asset_price_preview_row_three">GOLD · ۲٬۳۴۰ IRT</string>
+    <string name="widget_asset_price_preview_row_one">BTC · 67٬250 USDT</string>
+    <string name="widget_asset_price_preview_row_two">ETH · 3٬420 USDT</string>
+    <string name="widget_asset_price_preview_row_three">GOLD · 2٬340 IRT</string>
     <string name="price_alert_notification_channel_name">هشدارهای قیمت</string>
     <string name="price_alert_notification_channel_description">هشدار یک‌باره هنگام رسیدن قیمت بازار به هدف شما.</string>
     <string name="price_alert_notification_direction_above">برابر یا بیشتر از</string>

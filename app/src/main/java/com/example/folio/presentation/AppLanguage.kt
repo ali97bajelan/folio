@@ -30,7 +30,9 @@ class LanguagePreferences(context: Context) {
     fun set(language: AppLanguage) {
         val changed = current() != language
         preferences.edit().putString(LANGUAGE_KEY, language.tag).apply()
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.tag))
+        AppCompatDelegate.setApplicationLocales(
+            LocaleListCompat.forLanguageTags("${language.tag}-u-nu-latn"),
+        )
         if (changed) {
             (appContext as? FolioApplication)?.requestWidgetInvalidation()
         }

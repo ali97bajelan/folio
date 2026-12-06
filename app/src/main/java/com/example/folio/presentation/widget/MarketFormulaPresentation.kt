@@ -16,6 +16,7 @@ import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.time.Instant
 import java.util.Locale
+import com.example.folio.util.withEnglishDigits
 
 internal enum class MarketFormulaStatus {
     INVALID_FORMULA,
@@ -119,12 +120,13 @@ internal fun presentMarketFormula(
 
 /** Formats a derived value to at most eight significant digits in the requested locale. */
 internal fun formatMarketFormulaValue(value: BigDecimal, locale: Locale): String {
+    val displayLocale = locale.withEnglishDigits()
     val rounded = value.round(MARKET_FORMULA_DISPLAY_CONTEXT).stripTrailingZeros()
-    if (rounded.signum() == 0) return NumberFormat.getNumberInstance(locale).format(BigDecimal.ZERO)
+    if (rounded.signum() == 0) return NumberFormat.getNumberInstance(displayLocale).format(BigDecimal.ZERO)
 
     val magnitude = rounded.abs()
     if (magnitude < SCIENTIFIC_LOWER_BOUND || magnitude >= SCIENTIFIC_UPPER_BOUND) {
-        return DecimalFormat("0.#######E0", DecimalFormatSymbols.getInstance(locale)).apply {
+        return DecimalFormat("0.#######E0", DecimalFormatSymbols.getInstance(displayLocale)).apply {
             roundingMode = RoundingMode.HALF_UP
             isGroupingUsed = false
             minimumIntegerDigits = 1
@@ -134,7 +136,7 @@ internal fun formatMarketFormulaValue(value: BigDecimal, locale: Locale): String
         }.format(rounded)
     }
 
-    val formatter = NumberFormat.getNumberInstance(locale).apply {
+    val formatter = NumberFormat.getNumberInstance(displayLocale).apply {
         maximumFractionDigits = rounded.scale().coerceAtLeast(0)
         minimumFractionDigits = 0
         roundingMode = RoundingMode.HALF_UP

@@ -21,6 +21,7 @@ import androidx.work.WorkerParameters
 import com.example.folio.FolioApplication
 import com.example.folio.MainActivity
 import com.example.folio.R
+import com.example.folio.util.withEnglishDigits
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -158,7 +159,7 @@ internal class PriceAlertNotificationGatewayImpl(
                 context.getString(R.string.price_alert_notification_direction_below)
         }
         val formatter = NumberFormat.getNumberInstance(
-            context.resources.configuration.locales[0] ?: Locale.getDefault(),
+            (context.resources.configuration.locales[0] ?: Locale.getDefault()).withEnglishDigits(),
         ).apply {
             isGroupingUsed = false
             maximumFractionDigits = 340

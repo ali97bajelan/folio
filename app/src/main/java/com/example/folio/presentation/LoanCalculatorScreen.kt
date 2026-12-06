@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.text.KeyboardOptions
 import com.example.folio.R
+import com.example.folio.util.withEnglishDigits
 import com.example.folio.presentation.design.FolioCard
 import com.example.folio.presentation.design.FolioElevation
 import com.example.folio.presentation.design.FolioField
@@ -59,7 +60,7 @@ private val sampleLoanCalculatorInput = LoanCalculatorInput(
 @Composable
 internal fun LoanCalculatorScreen() {
     val configuration = LocalConfiguration.current
-    val locale = configuration.locales[0] ?: Locale.getDefault()
+    val locale = (configuration.locales[0] ?: Locale.getDefault()).withEnglishDigits()
     val moneyFormatter = remember(locale) {
         NumberFormat.getNumberInstance(locale).apply {
             maximumFractionDigits = 0
