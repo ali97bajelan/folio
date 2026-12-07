@@ -64,7 +64,7 @@
             android:contentDescription="@null"
             android:padding="2dp"
             android:src="@drawable/widget_configure"
-            app:tint="#FF9AA9BC" />
+            app:tint="@color/folio_on_surface_variant" />
     </LinearLayout>
 
     <View
