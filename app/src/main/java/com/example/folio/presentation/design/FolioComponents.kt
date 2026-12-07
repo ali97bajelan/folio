@@ -1,7 +1,10 @@
 package com.example.folio.presentation.design
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,6 +44,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -49,17 +54,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import com.example.folio.util.toEnglishDigits
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -419,6 +428,91 @@ fun <T> FolioChoiceChips(
                         label = { Text(optionLabel(option)) },
                         modifier = Modifier.heightIn(min = FolioMinimumTouchTarget),
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Single-choice control for persistent, mutually exclusive options.
+ *
+ * Full-width groups distribute options by [optionWeight]; set [expandToWidth] to false
+ * for compact inline groups such as currency and chart-range controls.
+ */
+@Composable
+fun <T> FolioSegmentedSelector(
+    options: List<T>,
+    selected: T?,
+    onSelected: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    expandToWidth: Boolean = true,
+    optionWeight: (T) -> Float = { 1f },
+    optionLabel: @Composable (T) -> String = { it.toString() },
+    optionContent: (@Composable BoxScope.(option: T, selected: Boolean, contentColor: Color) -> Unit)? = null,
+) {
+    Column(
+        modifier = if (expandToWidth) modifier.fillMaxWidth() else modifier,
+        verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+    ) {
+        label?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            modifier = (if (expandToWidth) Modifier.fillMaxWidth() else Modifier)
+                .clip(FolioShapeTokens.pill)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .semantics { selectableGroup() }
+                .padding(FolioSpacing.segmentedGroupInset),
+            horizontalArrangement = Arrangement.spacedBy(FolioSpacing.segmentedItemGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                val contentColor = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                val segmentModifier = Modifier
+                    .then(if (expandToWidth) Modifier.weight(optionWeight(option)) else Modifier)
+                    .heightIn(min = FolioMinimumTouchTarget)
+                    .selectable(
+                        selected = isSelected,
+                        onClick = { onSelected(option) },
+                        role = Role.RadioButton,
+                    )
+                Surface(
+                    modifier = segmentModifier,
+                    shape = FolioShapeTokens.pill,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    contentColor = contentColor,
+                ) {
+                    Box(
+                        modifier = (if (expandToWidth) Modifier.fillMaxWidth() else Modifier)
+                            .heightIn(min = FolioMinimumTouchTarget),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (optionContent != null) {
+                            optionContent(option, isSelected, contentColor)
+                        } else {
+                            Text(
+                                text = optionLabel(option),
+                                modifier = Modifier.padding(horizontal = FolioSpacing.segmentedLabelInset),
+                                color = contentColor,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
             }
         }

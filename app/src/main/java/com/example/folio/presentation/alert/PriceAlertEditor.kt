@@ -1,7 +1,6 @@
 package com.example.folio.presentation.alert
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -54,6 +52,7 @@ import com.example.folio.presentation.design.FolioMinimumTouchTarget
 import com.example.folio.presentation.design.FolioPage
 import com.example.folio.presentation.design.FolioPrimaryButton
 import com.example.folio.presentation.design.FolioSecondaryButton
+import com.example.folio.presentation.design.FolioSegmentedSelector
 import com.example.folio.presentation.design.FolioShapeTokens
 import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioStateMessage
@@ -551,70 +550,17 @@ private fun PriceAlertConditionSelector(
     aboveLabel: String,
     belowLabel: String,
     onSelected: (PriceAlertCondition) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(FolioShapeTokens.medium)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(FolioSpacing.extraSmall)
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
-        ) {
-            PriceAlertConditionOption(
-                modifier = Modifier.weight(1f),
-                label = aboveLabel,
-                marker = "↗",
-                selected = selected == PriceAlertCondition.AT_OR_ABOVE,
-                onClick = { onSelected(PriceAlertCondition.AT_OR_ABOVE) },
-            )
-            PriceAlertConditionOption(
-                modifier = Modifier.weight(1f),
-                label = belowLabel,
-                marker = "↘",
-                selected = selected == PriceAlertCondition.AT_OR_BELOW,
-                onClick = { onSelected(PriceAlertCondition.AT_OR_BELOW) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun PriceAlertConditionOption(
-    modifier: Modifier = Modifier,
-    label: String,
-    marker: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
-    Box(
-        modifier
-            .heightIn(min = FolioMinimumTouchTarget)
-            .clip(FolioShapeTokens.small)
-            .background(containerColor)
-            .border(
-                width = 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = FolioShapeTokens.small,
-            )
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.RadioButton,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
+) = FolioSegmentedSelector(
+    options = listOf(PriceAlertCondition.AT_OR_ABOVE, PriceAlertCondition.AT_OR_BELOW),
+    selected = selected,
+    onSelected = onSelected,
+    label = label,
+    optionLabel = { option ->
+        if (option == PriceAlertCondition.AT_OR_ABOVE) aboveLabel else belowLabel
+    },
+    optionContent = { option, isSelected, contentColor ->
+        val marker = if (option == PriceAlertCondition.AT_OR_ABOVE) "↗" else "↘"
+        val optionText = if (option == PriceAlertCondition.AT_OR_ABOVE) aboveLabel else belowLabel
         Row(
             modifier = Modifier.padding(horizontal = FolioSpacing.small),
             verticalAlignment = Alignment.CenterVertically,
@@ -623,26 +569,18 @@ private fun PriceAlertConditionOption(
             Text(
                 text = marker,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
+                color = if (isSelected) contentColor else MaterialTheme.colorScheme.primary,
             )
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                text = optionText,
+                style = MaterialTheme.typography.labelSmall,
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
+    },
+)
 
 @Composable
 private fun AlertInfoCallout(message: String) {

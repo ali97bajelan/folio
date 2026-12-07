@@ -63,7 +63,7 @@ import com.example.folio.data.widget.WidgetKind
 import com.example.folio.presentation.components.MarketInstrumentPicker
 import com.example.folio.presentation.design.FolioButtonRow
 import com.example.folio.presentation.design.FolioCard
-import com.example.folio.presentation.design.FolioChoiceChips
+import com.example.folio.presentation.design.FolioSegmentedSelector
 import com.example.folio.presentation.design.FolioIconAction
 import com.example.folio.presentation.design.FolioIconSize
 import com.example.folio.presentation.design.FolioListRow
@@ -376,7 +376,7 @@ private fun RefreshIntervalOptions(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
-        FolioChoiceChips(
+        FolioSegmentedSelector(
             options = listOf(5, 15, 60, null),
             selected = if (state.isCustomRefreshInterval) null else state.refreshIntervalMinutes,
             onSelected = { minutes ->
@@ -421,7 +421,7 @@ private fun RefreshIntervalOptions(
                         valueRange = 1f..maximumCustomIntervalValue.toFloat(),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    FolioChoiceChips(
+                    FolioSegmentedSelector(
                         options = listOf(false, true),
                         selected = customIntervalUsesHours,
                         onSelected = { useHours ->
@@ -431,7 +431,6 @@ private fun RefreshIntervalOptions(
                             )
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        centerHorizontally = true,
                         optionLabel = { useHours ->
                             stringResource(
                                 if (useHours) {
@@ -470,7 +469,7 @@ private fun PortfolioOptions(
     onHideTotalChanged: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
-        FolioChoiceChips(
+        FolioSegmentedSelector(
             options = listOf(PortfolioCodes.IRT, PortfolioCodes.USD),
             selected = state.currency,
             onSelected = onCurrencyChanged,

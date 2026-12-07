@@ -27,8 +27,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.selection.selectable
-
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -52,11 +50,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -1256,48 +1252,14 @@ private fun portfolioChangeBadgeText(change: PortfolioChange, currency: String):
 }
 
 @Composable
-private fun CurrencySelector(currency: String, onCurrencyChange: (String) -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = FolioShapeTokens.pill,
-        border = BorderStroke(1.dp, LocalFolioSemanticColors.current.border),
-    ) {
-        Row(
-            Modifier.padding(2.dp).semantics { selectableGroup() },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            listOf(PortfolioCodes.USD, PortfolioCodes.IRT).forEach { item ->
-                val selected = item == currency
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = FolioMinimumTouchTarget)
-                        .selectable(
-                            selected = selected,
-                            onClick = { onCurrencyChange(item) },
-                            role = Role.RadioButton,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Surface(
-                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        shape = FolioShapeTokens.pill,
-                    ) {
-                        Text(
-                            text = isolateFinancialText(item),
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            modifier = Modifier.padding(
-                                horizontal = FolioSpacing.small,
-                                vertical = FolioSpacing.extraSmall,
-                            ),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
+private fun CurrencySelector(currency: String, onCurrencyChange: (String) -> Unit) =
+    FolioSegmentedSelector(
+        options = listOf(PortfolioCodes.USD, PortfolioCodes.IRT),
+        selected = currency,
+        onSelected = onCurrencyChange,
+        expandToWidth = false,
+        optionLabel = { isolateFinancialText(it) },
+    )
 
 private fun timelineFractions(times: List<Instant>): List<Float> {
     val start = times.first().toEpochMilli()
@@ -1406,52 +1368,23 @@ private enum class HistoryRange(val duration: Duration?) { DAY(Duration.ofDays(1
 @Composable private fun chartValue(value: BigDecimal, currency: String) =
     if (currency == PortfolioCodes.USD) wholeUsd(value) else compact(value)
 @Composable
-private fun HistoryRangeSelector(selected: HistoryRange, onSelected: (HistoryRange) -> Unit) {
-    Row(
-        modifier = Modifier.semantics { selectableGroup() },
-        horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        HistoryRange.entries.forEach { item ->
-            val selectedItem = item == selected
-            Box(
-                modifier = Modifier
-                    .heightIn(min = FolioMinimumTouchTarget)
-                    .selectable(
-                        selected = selectedItem,
-                        onClick = { onSelected(item) },
-                        role = Role.RadioButton,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(
-                    color = if (selectedItem) MaterialTheme.colorScheme.surface else Color.Transparent,
-                    border = if (selectedItem) {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                    } else {
-                        null
-                    },
-                    shape = FolioShapeTokens.pill,
-                ) {
-                    Text(
-                        text = stringResource(
-                            when (item) {
-                                HistoryRange.DAY -> R.string.chart_1_day
-                                HistoryRange.WEEK -> R.string.chart_1_week
-                                HistoryRange.MONTH -> R.string.chart_1_month
-                                HistoryRange.ALL -> R.string.chart_all_time
-                            },
-                        ),
-                        color = if (selectedItem) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (selectedItem) FontWeight.SemiBold else FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = FolioSpacing.small, vertical = FolioSpacing.extraSmall),
-                    )
-                }
-            }
-        }
-    }
-}
+private fun HistoryRangeSelector(selected: HistoryRange, onSelected: (HistoryRange) -> Unit) =
+    FolioSegmentedSelector(
+        options = HistoryRange.entries,
+        selected = selected,
+        onSelected = onSelected,
+        expandToWidth = false,
+        optionLabel = { item ->
+            stringResource(
+                when (item) {
+                    HistoryRange.DAY -> R.string.chart_1_day
+                    HistoryRange.WEEK -> R.string.chart_1_week
+                    HistoryRange.MONTH -> R.string.chart_1_month
+                    HistoryRange.ALL -> R.string.chart_all_time
+                },
+            )
+        },
+    )
 
 @Composable
 private fun PortfolioHistoryChart(history: List<PortfolioHistoryPoint>, currency: String) {
@@ -1579,64 +1512,28 @@ private fun AssetStatusSelector(
     selected: AssetFilter,
     onSelected: (AssetFilter) -> Unit,
     modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .clip(FolioShapeTokens.pill)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .semantics { selectableGroup() }
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AssetFilter.entries.forEach { option ->
-            val isSelected = selected == option
-            val segmentWeight = when (option) {
-                AssetFilter.ALL -> 0.8f
-                AssetFilter.ACTIVE -> 1f
-                AssetFilter.INACTIVE -> 1.3f
-            }
-            Surface(
-                modifier = Modifier
-                    .weight(segmentWeight)
-                    .heightIn(min = FolioMinimumTouchTarget)
-                    .selectable(
-                        selected = isSelected,
-                        onClick = { onSelected(option) },
-                        role = Role.RadioButton,
-                    ),
-                shape = FolioShapeTokens.pill,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                contentColor = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = FolioMinimumTouchTarget),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(
-                            when (option) {
-                                AssetFilter.ALL -> R.string.assets_filter_all
-                                AssetFilter.ACTIVE -> R.string.assets_filter_active
-                                AssetFilter.INACTIVE -> R.string.assets_filter_inactive
-                            },
-                        ),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
+) = FolioSegmentedSelector(
+    options = AssetFilter.entries,
+    selected = selected,
+    onSelected = onSelected,
+    modifier = modifier,
+    optionWeight = { option ->
+        when (option) {
+            AssetFilter.ALL -> 0.8f
+            AssetFilter.ACTIVE -> 1f
+            AssetFilter.INACTIVE -> 1.3f
         }
-    }
-}
+    },
+    optionLabel = { option ->
+        stringResource(
+            when (option) {
+                AssetFilter.ALL -> R.string.assets_filter_all
+                AssetFilter.ACTIVE -> R.string.assets_filter_active
+                AssetFilter.INACTIVE -> R.string.assets_filter_inactive
+            },
+        )
+    },
+)
 
 @Composable
 private fun AssetRowItem(row: AssetRow, open: (Long) -> Unit) {
@@ -2639,73 +2536,44 @@ private fun AssetForm(
                 totalSteps = totalSteps,
                 marker = "◈",
             ) {
-                Text(
-                    text = stringResource(R.string.category_classification),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(FolioShapeTokens.medium)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(FolioSpacing.extraSmall),
-                    horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
-                ) {
-                    ASSET_CATEGORY_OPTIONS.forEach { category ->
-                        val selected = category == selectedCategory
+                FolioSegmentedSelector(
+                    options = ASSET_CATEGORY_OPTIONS,
+                    selected = selectedCategory,
+                    onSelected = { category -> onAssetTypeSelected(category.types.first()) },
+                    label = stringResource(R.string.category_classification),
+                    optionLabel = { category -> stringResource(category.label).uppercase() },
+                    optionContent = { category, _, contentColor ->
                         Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(FolioShapeTokens.small)
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.surfaceVariant
-                                    else Color.Transparent,
-                                )
-                                .selectable(
-                                    selected = selected,
-                                    role = Role.RadioButton,
-                                    onClick = {
-                                        onAssetTypeSelected(category.types.first())
-                                    },
-                                )
-                                .padding(horizontal = FolioSpacing.extraSmall, vertical = FolioSpacing.small),
+                            modifier = Modifier.padding(vertical = FolioSpacing.extraSmall),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
                         ) {
                             Text(
                                 text = category.marker,
-                                color = if (selected) MaterialTheme.colorScheme.tertiary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = contentColor,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
                                 text = stringResource(category.label).uppercase(),
-                                color = if (selected) MaterialTheme.colorScheme.tertiary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = contentColor,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-                }
+                    },
+                )
                 if (selectedCategory.types.size > 1) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(FolioSpacing.small),
-                    ) {
-                        selectedCategory.types.forEach { type ->
-                            FilterChip(
-                                selected = assetType == type,
-                                onClick = { onAssetTypeSelected(type) },
-                                label = { Text(typeLabel(type)) },
-                                modifier = Modifier.heightIn(min = FolioMinimumTouchTarget),
-                                colors = accentChipColors,
-                            )
-                        }
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        FolioSegmentedSelector(
+                            options = selectedCategory.types,
+                            selected = assetType,
+                            onSelected = { type -> onAssetTypeSelected(type) },
+                            expandToWidth = false,
+                            optionLabel = { type -> typeLabel(type) },
+                        )
                     }
                 }
                 if (id == null && pricingMode == PortfolioCodes.MARKET) {
@@ -2808,45 +2676,20 @@ private fun AssetForm(
                 totalSteps = totalSteps,
                 marker = "↗",
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(FolioShapeTokens.medium)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(FolioSpacing.extraSmall),
-                    horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
-                ) {
-                    listOf(
-                        PortfolioCodes.MARKET to stringResource(R.string.pricing_market),
-                        PortfolioCodes.MANUAL to stringResource(R.string.manual),
-                    ).forEach { (mode, label) ->
-                        val selected = pricingMode == mode
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = FolioMinimumTouchTarget)
-                                .clip(FolioShapeTokens.small)
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.surfaceVariant
-                                    else Color.Transparent,
-                                )
-                                .selectable(
-                                    selected = selected,
-                                    role = Role.RadioButton,
-                                    onClick = { onPricingModeSelected(mode) },
-                                )
-                                .padding(horizontal = FolioSpacing.small),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
-                    }
-                }
+                FolioSegmentedSelector(
+                    options = listOf(PortfolioCodes.MARKET, PortfolioCodes.MANUAL),
+                    selected = pricingMode,
+                    onSelected = ::onPricingModeSelected,
+                    optionLabel = { mode ->
+                        stringResource(
+                            if (mode == PortfolioCodes.MARKET) {
+                                R.string.pricing_market
+                            } else {
+                                R.string.manual
+                            },
+                        )
+                    },
+                )
                 if (pricingMode == PortfolioCodes.MARKET && id == null) {
                     ProviderDropdown(
                         selected = provider,
@@ -3661,7 +3504,7 @@ private fun <T> SingleChoiceRow(
     values: List<T>,
     render: @Composable (T) -> String,
     select: (T) -> Unit,
-) = FolioChoiceChips(
+) = FolioSegmentedSelector(
     options = values,
     selected = selected,
     onSelected = select,

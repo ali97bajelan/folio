@@ -91,7 +91,7 @@ Glance has its own explicit `FolioWidgetTokens.Type` sizes. They are `caption` 9
 
 ### Spacing, sizes, shapes, and elevation
 
-Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the ordered scale.
+Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the ordered general spacing scale. The `segmented*` entries are specialized selector metrics: group inset 3dp, item gap 2dp, and label inset 2dp.
 
 | Token | Value |
 | --- | --- |
@@ -101,6 +101,9 @@ Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the orde
 | `FolioSpacing.large` | 16dp |
 | `FolioSpacing.extraLarge` | 24dp |
 | `FolioSpacing.extraExtraLarge` | 32dp |
+| `FolioSpacing.segmentedGroupInset` | 3dp |
+| `FolioSpacing.segmentedItemGap` | 2dp |
+| `FolioSpacing.segmentedLabelInset` | 2dp |
 | `FolioIconSize.small` | 16dp |
 | `FolioIconSize.medium` | 20dp |
 | `FolioIconSize.large` | 24dp |
@@ -142,7 +145,8 @@ The shared component implementations are in [FolioComponents.kt](../app/src/main
 | `FolioListRow` | Aligned row with optional `leading` and `trailing` slots, optional `onClick`, and configurable vertical padding. | 48dp minimum height; clickable only when `onClick` is supplied. Used by alert cards, market instrument results, and widget item lists. |
 | `FolioFinancialValue` | Display an already formatted financial or identifier string. Configure `color`, typography `style`, `fontWeight`, `maxLines`, and `isolateDirection`. | Ellipsizes at the line limit and applies left-to-right isolation by default. Used in alert detail and market search results. |
 | `FolioField` | Standard outlined text input. Supports label, supporting text, placeholder, error state, `singleLine`, enabled/read-only states, `KeyboardOptions`, leading/trailing icons, suffix, and `VisualTransformation`. | Converts Unicode decimal digits to English digits on input and callback. Used in alert editing, asset forms, and market search. |
-| `FolioChoiceChips` | Short choice group. Supports a label, custom `optionLabel`, centered wrapping, or `equalWidth` row layout. | Selected state comes from `selected`; options use FilterChip with the shared minimum height. Used for alert percentage suggestions and widget choices. |
+| `FolioSegmentedSelector` | Default for persistent mutually exclusive choices. Supports an optional label, full-width weighted segments (`optionWeight`), compact inline layout (`expandToWidth = false`), localized `optionLabel`, and custom `optionContent`. | `selected` may be null for an unset choice. Options are radio buttons in one selectable group, with a `surfaceVariant` pill track, selected `primary` fill, and a 48dp minimum target. Used for asset category, pricing mode, subtype, and status, settings, portfolio currency/history in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt), alert condition in [PriceAlertEditor.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertEditor.kt), and widget choices in [WidgetConfigurationScreen.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetConfigurationScreen.kt). |
+| `FolioChoiceChips` | FilterChip group with a label, custom `optionLabel`, centered wrapping, or `equalWidth` row layout. Keep it for action suggestions and chip-style collections; it is not the default for persistent mutually exclusive choices. | Supports optional selected highlighting and the shared minimum height. Used for nonpersistent percentage suggestions in [PriceAlertEditor.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertEditor.kt); use `FolioSegmentedSelector` when the choice represents a saved option. |
 | `FolioSelector` | Single selection from a dropdown. Supports a composable option label and optional `labelAbove`. | Read-only exposed dropdown field; options have a 48dp minimum height. Used for alert targets and asset form choices. |
 | `FolioDialog` | Confirm/dismiss dialog with required title, message, button labels, and callbacks. Set `destructive` for destructive confirmation; `supportingError` and `working` are optional. | Working state shows progress and disables the buttons. Used to confirm alert deletion; the error and working variants are supported by the component but are not set in that production call. |
 | `FolioStateMessage` | Inline loading, error, empty, or informational feedback; optional title and action label/callback. | `FolioMessageKind.Loading` adds progress; all messages are polite live regions. Used in alert, market search, and widget configuration states. |
@@ -173,7 +177,7 @@ No app-wide wide-window navigation or custom insets abstraction is defined. The 
 
 ### Forms and validation
 
-Build common inputs with `FolioField`, `FolioSelector`, and `FolioChoiceChips`. Put validation text in `supportingText` with `isError = true` when it belongs to a field; use `FolioStateMessage(kind = Error)` for page-level feedback. Disable the primary action until required or invalid inputs are resolved, as `PriceAlertEditor` does for its target and threshold.
+Build common inputs with `FolioField` and `FolioSelector`. Use `FolioSegmentedSelector` for persistent, mutually exclusive options such as settings, currency, range, asset category/pricing/subtype, and widget preferences; use `FolioChoiceChips` for action suggestions such as alert percentage shortcuts. The asset form's subtype group scrolls horizontally and uses compact segments; its category group uses `optionContent` for the marker and label. [AssetForm in PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) shows these variants. Put validation text in `supportingText` with `isError = true` when it belongs to a field; use `FolioStateMessage(kind = Error)` for page-level feedback. Disable the primary action until required or invalid inputs are resolved, as `PriceAlertEditor` does for its target and threshold.
 
 Use a `FolioPage` footer with `FolioButtonRow` for actions that must stay visible while a longer form scrolls. Use explicit weights on buttons when equal widths are intended. `AssetForm`, `TransactionForm`, and `FormPage` in `PortfolioApp.kt` show the current shared field and selector adapters; `PriceAlertEditor` shows inline validation and a fixed footer.
 
@@ -328,7 +332,7 @@ A picker image/layout is a static sample. It does not run the widget's loading, 
 
 These notes keep current implementation evidence separate from the target defaults above.
 
-- **Observed custom selection patterns:** `AssetStatusSelector` and `HistoryRangeSelector` in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) use custom `Surface` and `selectable` radio-button groups; the first also weights segments unequally. `FolioChoiceChips` is the generic short-choice default when its selected-chip semantics and layout fit. Preserve a custom radio group only for a distinct need; make a shared variant if that pattern recurs. Production `FilterChip` calls currently live inside `FolioChoiceChips`.
+- **Established selection default:** `FolioSegmentedSelector` supplies the filled `AssetStatusSelector` visual pattern for persistent mutually exclusive controls. Its default uses equal segment weights. `AssetStatusSelector` keeps 0.8/1/1.3 weights for its three labels; the asset form's category selector uses custom marker-and-label content; and `PriceAlertConditionSelector` retains directional markers through `optionContent`. Compact currency and history selectors set `expandToWidth = false`. `FolioChoiceChips` remains for alert percentage action suggestions, while multi-select tags and action chips remain Material chips. Dropdowns and searchable pickers are separate selection patterns. See the asset form in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt), alert selector in [PriceAlertEditor.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertEditor.kt), and widget selectors in [WidgetConfigurationScreen.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetConfigurationScreen.kt).
 - **Observed direct Material card and local dimensions:** [WidgetManagementScreen.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetManagementScreen.kt) uses native Cards with `surfaceContainerLow` and values such as 20dp and 12dp padding; the general shared card remains `FolioCard` with `surfaceVariant`. [AddAssetMarketLookupField.kt](../app/src/main/java/com/example/folio/presentation/components/AddAssetMarketLookupField.kt) has its own 64dp result row and 96dp ticker width; the portfolio chart in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) uses chart-specific diameter and stroke sizes. These are existing local layouts, not entries in the shared spacing scale.
 - **Observed widget preview exception:** the static market picker preview has inline dimensions and tint in XML. Live Glance UI uses `FolioWidgetTokens`; static preview resource values still require separate review.
 - **Open — app-wide financial formatting:** portfolio, loan, alert, formula, and widget formatters differ in locale, fraction digits, and rounding. No shared policy/helper resolves which should be used for a new cross-domain value.

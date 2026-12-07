@@ -127,6 +127,9 @@ object FolioSpacing {
     val large = 16.dp
     val extraLarge = 24.dp
     val extraExtraLarge = 32.dp
+    val segmentedGroupInset = 3.dp
+    val segmentedItemGap = 2.dp
+    val segmentedLabelInset = 2.dp
     val all = listOf(extraSmall, small, medium, large, extraLarge, extraExtraLarge)
 }
 
