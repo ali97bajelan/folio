@@ -21,8 +21,7 @@ import androidx.work.WorkerParameters
 import com.example.folio.FolioApplication
 import com.example.folio.MainActivity
 import com.example.folio.R
-import com.example.folio.util.withEnglishDigits
-import java.text.NumberFormat
+import com.example.folio.util.financialNumberFormat
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -158,12 +157,11 @@ internal class PriceAlertNotificationGatewayImpl(
             PriceAlertCondition.AT_OR_BELOW ->
                 context.getString(R.string.price_alert_notification_direction_below)
         }
-        val formatter = NumberFormat.getNumberInstance(
-            (context.resources.configuration.locales[0] ?: Locale.getDefault()).withEnglishDigits(),
-        ).apply {
-            isGroupingUsed = false
-            maximumFractionDigits = 340
-        }
+        val formatter = financialNumberFormat(
+            locale = context.resources.configuration.locales[0] ?: Locale.getDefault(),
+            maximumFractionDigits = 340,
+            groupingUsed = false,
+        )
         val observed = formatter.format(event.observedValue)
         val target = formatter.format(event.targetValue)
         val contentIntent = contentIntent(alert.id)

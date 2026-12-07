@@ -10,6 +10,7 @@ import com.example.folio.data.widget.WidgetQuote
 import com.example.folio.data.widget.WatchItem
 import java.math.BigDecimal
 import java.time.Instant
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,7 +25,7 @@ class AssetPriceWidgetPresentationTest {
     fun native_currency_format_keeps_irt_amount_in_toman_units() {
         assertEquals(
             "1,234,567 toman",
-            formatAssetPriceAmount(BigDecimal("1234567"), PortfolioCodes.IRT, "toman"),
+            formatAssetPriceAmount(BigDecimal("1234567"), PortfolioCodes.IRT, "toman", Locale.US),
         )
     }
 
@@ -32,7 +33,7 @@ class AssetPriceWidgetPresentationTest {
     fun non_irt_price_keeps_its_native_currency_without_conversion() {
         assertEquals(
             "65,000.25 USDT",
-            formatAssetPriceAmount(BigDecimal("65000.25"), PortfolioCodes.USDT, "toman (IRT)"),
+            formatAssetPriceAmount(BigDecimal("65000.25"), PortfolioCodes.USDT, "toman (IRT)", Locale.US),
         )
     }
 

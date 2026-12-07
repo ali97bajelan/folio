@@ -51,7 +51,7 @@ import com.example.folio.presentation.LanguagePreferences
 import com.example.folio.presentation.ThemePreferences
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.text.NumberFormat
+import com.example.folio.util.financialNumberFormat
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -74,8 +74,9 @@ internal fun portfolioWidgetTotalPresentation(
     currency: String,
     hidden: Boolean,
     unavailableLabel: String,
+    locale: Locale,
 ): PortfolioWidgetTotalPresentation {
-    val text = formatPortfolioWidgetTotal(value, currency, hidden, unavailableLabel)
+    val text = formatPortfolioWidgetTotal(value, currency, hidden, unavailableLabel, locale)
     return PortfolioWidgetTotalPresentation(text = text, contentDescription = text)
 }
 
@@ -84,6 +85,7 @@ internal fun formatPortfolioWidgetTotal(
     currency: String,
     hidden: Boolean,
     unavailableLabel: String,
+    locale: Locale,
 ): String {
     if (hidden) return MASKED_PORTFOLIO_TOTAL
     if (value == null) return unavailableLabel
@@ -105,10 +107,10 @@ internal fun formatPortfolioWidgetTotal(
         currency == PortfolioCodes.IRT -> Triple(value, PortfolioCodes.IRT, 0)
         else -> Triple(value, PortfolioCodes.USD, 2)
     }
-    val number = NumberFormat.getNumberInstance(Locale.US).apply {
-        maximumFractionDigits = fractionDigits
-        minimumFractionDigits = 0
-    }.format(displayValue)
+    val number = financialNumberFormat(
+        locale = locale,
+        maximumFractionDigits = fractionDigits,
+    ).format(displayValue)
     return isolateFinancialText("$number $suffix")
 }
 
@@ -372,6 +374,7 @@ private fun PortfolioWidgetBody(
                 currency = activeConfiguration.currency,
                 hidden = hidden,
                 unavailableLabel = unavailable,
+                locale = context.resources.configuration.locales[0] ?: Locale.getDefault(),
             )
             val rows = portfolioWidgetAllocations(
                 typeValues = snapshot.typeValues,
@@ -459,7 +462,10 @@ private fun PortfolioAllocationRow(
     val otherLabel = context.getString(R.string.widget_portfolio_other)
     val label = if (row.assetType == otherLabel) otherLabel
     else portfolioWidgetAssetTypeLabel(context, row.assetType)
-    val percentage = formatPortfolioWidgetPercentage(row.percentage)
+    val percentage = formatPortfolioWidgetPercentage(
+        value = row.percentage,
+        locale = context.resources.configuration.locales[0] ?: Locale.getDefault(),
+    )
     val barWidth = if (compact) FolioWidgetTokens.Size.allocationBarCompact
     else FolioWidgetTokens.Size.allocationBarExpanded
     val roomy = !compact && LocalSize.current.height >= 284.dp
@@ -601,12 +607,15 @@ private fun portfolioWidgetAge(
     return context.getString(R.string.widget_portfolio_last_updated, age)
 }
 
-internal fun formatPortfolioWidgetPercentage(value: BigDecimal): String {
-    val rounded = value.setScale(1, RoundingMode.HALF_UP)
-    val number = NumberFormat.getNumberInstance(Locale.US).apply {
-        maximumFractionDigits = 1
-        minimumFractionDigits = 1
-    }.format(rounded)
+internal fun formatPortfolioWidgetPercentage(
+    value: BigDecimal,
+    locale: Locale,
+): String {
+    val number = financialNumberFormat(
+        locale = locale,
+        minimumFractionDigits = 1,
+        maximumFractionDigits = 1,
+    ).format(value)
     return isolateFinancialText("$number%")
 }
 

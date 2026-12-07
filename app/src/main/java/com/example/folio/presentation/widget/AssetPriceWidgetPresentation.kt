@@ -7,7 +7,7 @@ import com.example.folio.data.widget.WidgetKind
 import com.example.folio.data.widget.WidgetQuote
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.text.NumberFormat
+import com.example.folio.util.financialNumberFormat
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
@@ -75,6 +75,7 @@ internal fun formatAssetPriceAmount(
     price: BigDecimal,
     currency: String,
     @Suppress("UNUSED_PARAMETER") tomanCurrencyLabel: String,
+    locale: Locale,
 ): String? {
     if (price.signum() <= 0 || currency.isBlank()) return null
     val normalizedCurrency = currency.uppercase(Locale.ROOT)
@@ -84,11 +85,11 @@ internal fun formatAssetPriceAmount(
     } else {
         maxOf(2, sourceScale).coerceAtMost(16)
     }
-    val number = NumberFormat.getNumberInstance(Locale.US).apply {
-        maximumFractionDigits = fractionDigits
-        minimumFractionDigits = 0
-        roundingMode = RoundingMode.DOWN
-    }.format(price)
+    val number = financialNumberFormat(
+        locale = locale,
+        maximumFractionDigits = fractionDigits,
+        roundingMode = RoundingMode.DOWN,
+    ).format(price)
     val displayCurrency = if (normalizedCurrency == PortfolioCodes.IRT) {
         tomanCurrencyLabel
     } else {

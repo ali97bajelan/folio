@@ -53,6 +53,8 @@ import com.example.folio.presentation.design.FolioTheme
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.Locale
+import com.example.folio.util.financialNumberFormat
+import com.example.folio.util.financialPercentFormat
 
 private val sampleLoanCalculatorInput = LoanCalculatorInput(
     loanAmount = 100_000_000.0,
@@ -67,18 +69,18 @@ internal fun LoanCalculatorScreen() {
     val configuration = LocalConfiguration.current
     val locale = (configuration.locales[0] ?: Locale.getDefault()).withEnglishDigits()
     val moneyFormatter = remember(locale) {
-        NumberFormat.getNumberInstance(locale).apply {
-            maximumFractionDigits = 0
-            minimumFractionDigits = 0
-            isGroupingUsed = true
-        }
+        financialNumberFormat(
+            locale = locale,
+            maximumFractionDigits = 0,
+            groupingUsed = true,
+        )
     }
     val percentFormatter = remember(locale) {
-        NumberFormat.getPercentInstance(locale).apply {
-            maximumFractionDigits = 2
-            minimumFractionDigits = 0
-            isGroupingUsed = false
-        }
+        financialPercentFormat(
+            locale = locale,
+            maximumFractionDigits = 2,
+            groupingUsed = false,
+        )
     }
     val moneyInputTransformation = remember(locale) { groupedLoanInputTransformation(locale) }
 

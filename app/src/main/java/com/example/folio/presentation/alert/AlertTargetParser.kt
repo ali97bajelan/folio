@@ -4,9 +4,8 @@ import com.example.folio.data.alert.PriceAlertCondition
 import com.example.folio.data.alert.PriceAlertTarget
 import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
-import java.text.NumberFormat
 import java.util.Locale
-import com.example.folio.util.withEnglishDigits
+import com.example.folio.util.formatFinancialNumber
 
 enum class AlertThresholdError {
     REQUIRED,
@@ -117,9 +116,11 @@ internal fun alertThresholdDirectionError(
 }
 
 internal fun formatAlertValue(value: BigDecimal, locale: Locale = Locale.getDefault()): String =
-    NumberFormat.getNumberInstance(locale.withEnglishDigits()).apply {
-        isGroupingUsed = false
-        maximumFractionDigits = value.stripTrailingZeros().scale().coerceAtLeast(0)
-    }.format(value)
+    formatFinancialNumber(
+        value = value,
+        locale = locale,
+        maximumFractionDigits = value.stripTrailingZeros().scale().coerceAtLeast(0),
+        groupingUsed = false,
+    )
 
 private val SUPPORTED_MARKET_CURRENCIES = setOf("IRT", "USD", "USDT")

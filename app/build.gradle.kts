@@ -13,8 +13,8 @@ android {
         applicationId = "com.example.folio"
         minSdk = 28
         targetSdk = 35
-        versionCode = 21
-        versionName = "1.4.261206"
+        versionCode = 22
+        versionName = "1.4.261207"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -237,6 +237,7 @@ private fun PreviewCard(
                     price = price,
                     currency = requireNotNull(input.presentation.currency),
                     tomanCurrencyLabel = context.getString(R.string.widget_asset_price_currency_irt),
+                    locale = context.resources.configuration.locales[0] ?: java.util.Locale.getDefault(),
                 )
             } ?: stringResource(R.string.widget_formula_input_waiting)
             Text(

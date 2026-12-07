@@ -62,6 +62,7 @@ import com.example.folio.presentation.ThemePreferences
 import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioWidgetTokens
 import com.example.folio.presentation.design.isolateFinancialText
+import com.example.folio.util.financialNumberFormat
 import com.example.folio.util.withEnglishDigits
 import java.time.Duration
 import java.time.Instant
@@ -738,6 +739,7 @@ private fun AssetPriceQuoteRow(
             price = price,
             currency = requireNotNull(presentation.currency),
             tomanCurrencyLabel = context.getString(R.string.widget_asset_price_currency_irt),
+            locale = context.resources.configuration.locales[0] ?: Locale.getDefault(),
         )
     }
     val amountParts = amount?.let { formatted ->
@@ -1086,10 +1088,11 @@ private fun MarketWatchChangeChip(
 private fun formatAssetPriceChange(context: Context, change: java.math.BigDecimal?): String? {
     if (change == null) return null
     val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
-    val formatter = java.text.NumberFormat.getNumberInstance(locale.withEnglishDigits()).apply {
-        minimumFractionDigits = 2
-        maximumFractionDigits = 2
-    }
+    val formatter = financialNumberFormat(
+        locale = locale,
+        minimumFractionDigits = 2,
+        maximumFractionDigits = 2,
+    )
     val sign = if (change.signum() > 0) "+" else ""
     return context.getString(
         R.string.widget_asset_price_change_percent,

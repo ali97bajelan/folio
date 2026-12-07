@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.math.BigDecimal
+import java.util.Locale
 
 class PortfolioWidgetPresentationTest {
     @Test
@@ -13,6 +14,7 @@ class PortfolioWidgetPresentationTest {
             currency = "IRT",
             hidden = false,
             unavailableLabel = "Unavailable",
+            locale = Locale.US,
         )
 
         assertEquals("\u2066123,457 IRT\u2069", total.text)
@@ -26,6 +28,7 @@ class PortfolioWidgetPresentationTest {
             currency = "IRT",
             hidden = true,
             unavailableLabel = "Unavailable",
+            locale = Locale.US,
         )
 
         assertEquals("••••", total.text)

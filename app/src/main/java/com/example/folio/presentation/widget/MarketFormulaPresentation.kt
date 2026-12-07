@@ -13,9 +13,9 @@ import java.math.MathContext
 import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
-import java.text.NumberFormat
 import java.time.Instant
 import java.util.Locale
+import com.example.folio.util.financialNumberFormat
 import com.example.folio.util.withEnglishDigits
 
 internal enum class MarketFormulaStatus {
@@ -122,7 +122,7 @@ internal fun presentMarketFormula(
 internal fun formatMarketFormulaValue(value: BigDecimal, locale: Locale): String {
     val displayLocale = locale.withEnglishDigits()
     val rounded = value.round(MARKET_FORMULA_DISPLAY_CONTEXT).stripTrailingZeros()
-    if (rounded.signum() == 0) return NumberFormat.getNumberInstance(displayLocale).format(BigDecimal.ZERO)
+    if (rounded.signum() == 0) return financialNumberFormat(displayLocale).format(BigDecimal.ZERO)
 
     val magnitude = rounded.abs()
     if (magnitude < SCIENTIFIC_LOWER_BOUND || magnitude >= SCIENTIFIC_UPPER_BOUND) {
@@ -136,12 +136,10 @@ internal fun formatMarketFormulaValue(value: BigDecimal, locale: Locale): String
         }.format(rounded)
     }
 
-    val formatter = NumberFormat.getNumberInstance(displayLocale).apply {
-        maximumFractionDigits = rounded.scale().coerceAtLeast(0)
-        minimumFractionDigits = 0
-        roundingMode = RoundingMode.HALF_UP
-    }
-    return formatter.format(rounded)
+    return financialNumberFormat(
+        locale = displayLocale,
+        maximumFractionDigits = rounded.scale().coerceAtLeast(0),
+    ).format(rounded)
 }
 
 private val MARKET_FORMULA_DISPLAY_CONTEXT = MathContext(8, RoundingMode.HALF_UP)

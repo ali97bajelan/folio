@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -114,6 +115,7 @@ import com.example.folio.presentation.widget.WidgetManagementScreen
 import com.example.folio.presentation.widget.WidgetUpdateCoordinator
 import com.example.folio.presentation.widget.resolveMarketWatchAlertRoute
 import com.example.folio.presentation.widget.resolveWidgetKind
+import com.example.folio.util.formatFinancialNumber
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -134,16 +136,35 @@ private val dateFormat = DateTimeFormatter
 /** Keeps Latin financial notation in its natural order inside RTL Persian text. */
 private fun ltrValue(value: String) = isolateFinancialText(value)
 
-private fun formattedNumber(value: BigDecimal, suffix: String, places: Int, minimumPlaces: Int): String =
-    java.text.NumberFormat.getNumberInstance(Locale.US).apply {
-        maximumFractionDigits = places
-        minimumFractionDigits = minimumPlaces
-    }.format(value) + suffix.takeIf(String::isNotBlank)?.let { unit -> " $unit" }.orEmpty()
+@Composable
+private fun financialDisplayLocale(): Locale =
+    LocalConfiguration.current.locales[0] ?: Locale.getDefault()
 
-@Composable private fun number(value: BigDecimal?, suffix: String = "", places: Int = 2, minimumPlaces: Int = 0): String =
-    value?.let {
-        ltrValue(formattedNumber(it, suffix, places, minimumPlaces))
+private fun formattedNumber(
+    value: BigDecimal,
+    suffix: String,
+    places: Int,
+    minimumPlaces: Int,
+    locale: Locale,
+): String = formatFinancialNumber(
+    value = value,
+    locale = locale,
+    minimumFractionDigits = minimumPlaces,
+    maximumFractionDigits = places,
+) + suffix.takeIf(String::isNotBlank)?.let { unit -> " $unit" }.orEmpty()
+
+@Composable
+private fun number(
+    value: BigDecimal?,
+    suffix: String = "",
+    places: Int = 2,
+    minimumPlaces: Int = 0,
+): String {
+    val locale = financialDisplayLocale()
+    return value?.let {
+        ltrValue(formattedNumber(it, suffix, places, minimumPlaces, locale))
     } ?: stringResource(R.string.unavailable)
+}
 
 /** Truncates holdings without hiding their first meaningful fractional digit. */
 @Composable private fun detailQuantity(value: BigDecimal): String {
@@ -156,6 +177,7 @@ private fun formattedNumber(value: BigDecimal, suffix: String, places: Int, mini
 
 @Composable private fun compact(value: BigDecimal?): String {
     if (value == null) return stringResource(R.string.unavailable)
+    val locale = financialDisplayLocale()
 
     val (divisor, label, places) = when {
         value.abs() >= BigDecimal("1000000000") -> Triple(BigDecimal("1000000000"), "B", 2)
@@ -164,7 +186,9 @@ private fun formattedNumber(value: BigDecimal, suffix: String, places: Int, mini
     }
     // Financial notation stays identical in Persian and English.  Let the
     // formatter omit insignificant trailing zeros: 1.20 B -> 1.2 B, 1.00 B -> 1 B.
-    return ltrValue("${formattedNumber(value.divide(divisor, places, RoundingMode.DOWN), "", places, 0)} $label IRT")
+    return ltrValue(
+        "${formattedNumber(value.divide(divisor, places, RoundingMode.DOWN), "", places, 0, locale)} $label IRT",
+    )
 }
 
 @Composable private fun money(value: BigDecimal?, currency: String) =
@@ -173,6 +197,7 @@ private fun formattedNumber(value: BigDecimal, suffix: String, places: Int, mini
 @Composable
 private fun compactUsd(value: BigDecimal?): String {
     if (value == null) return stringResource(R.string.unavailable)
+    val locale = financialDisplayLocale()
 
     val (divisor, suffix) = when {
         value.abs() >= BigDecimal("1000000000") -> BigDecimal("1000000000") to "B"
@@ -181,7 +206,7 @@ private fun compactUsd(value: BigDecimal?): String {
         else -> BigDecimal.ONE to ""
     }
     val amount = value.divide(divisor, 2, RoundingMode.HALF_UP)
-    return ltrValue('$' + formattedNumber(amount, "", 2, 0) + suffix)
+    return ltrValue('$' + formattedNumber(amount, "", 2, 0, locale) + suffix)
 }
 
 @Composable private fun wholeUsd(value: BigDecimal?) = number(value?.setScale(0, RoundingMode.HALF_UP), PortfolioCodes.USD, places = 0)
@@ -1074,7 +1099,7 @@ private fun AllocationCakeChart(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Tiny(ltrValue(formattedNumber(percentage, "%", 1, 0)))
+                        Tiny(ltrValue(formattedNumber(percentage, "%", 1, 0, financialDisplayLocale())))
                     }
                     FolioFinancialValue(
                         value = money(slice.value, currency),
@@ -1245,7 +1270,13 @@ private fun portfolioChangeBadgeText(change: PortfolioChange, currency: String):
         1 -> "+"
         else -> ""
     }
-    val percentage = percentageSign + formattedNumber(change.percentage.abs(), "", 1, 1) + "%"
+    val percentage = percentageSign + formattedNumber(
+        change.percentage.abs(),
+        "",
+        1,
+        1,
+        financialDisplayLocale(),
+    ) + "%"
     return isolateFinancialText(
         stringResource(R.string.dashboard_portfolio_change_badge, signedAmount, percentage),
     )
@@ -1443,7 +1474,7 @@ private fun PortfolioHistoryChart(history: List<PortfolioHistoryPoint>, currency
             )
             percentChange?.let {
                 Text(
-                    "(${if (it.signum() >= 0) "+" else ""}${formattedNumber(it, "%", 1, 1)})",
+                    "(${if (it.signum() >= 0) "+" else ""}${formattedNumber(it, "%", 1, 1, financialDisplayLocale())})",
                     color = if (change.signum() >= 0) LocalFolioSemanticColors.current.gain else LocalFolioSemanticColors.current.loss,
                     style = MaterialTheme.typography.labelMedium,
                 )
@@ -1798,8 +1829,8 @@ private fun percentageAxis(percentages: List<BigDecimal>): PercentageAxis {
     return PercentageAxis(lower, upper, (0..count).map { lower + it * step })
 }
 
-private fun percentageLabel(value: Float): String =
-    formattedNumber(BigDecimal.valueOf(value.toDouble()), "%", if (value % 1f == 0f) 0 else 1, 0)
+private fun percentageLabel(value: Float, locale: Locale): String =
+    formattedNumber(BigDecimal.valueOf(value.toDouble()), "%", if (value % 1f == 0f) 0 else 1, 0, locale)
 
 @Composable
 private fun AssetTypeHistoryChart(history: List<AssetTypeHistoryPoint>) {
@@ -1836,7 +1867,10 @@ private fun AssetTypeHistoryChart(history: List<AssetTypeHistoryPoint>) {
     }
     }
     val axis = remember(percentages) { percentageAxis(percentages.flatMap { it.values }) }
-    val axisLabels = remember(axis) { axis.ticks.asReversed().map { ltrValue(percentageLabel(it)) } }
+    val financialLocale = financialDisplayLocale()
+    val axisLabels = remember(axis, financialLocale) {
+        axis.ticks.asReversed().map { ltrValue(percentageLabel(it, financialLocale)) }
+    }
     val series = remember(percentages, assetTypes) {
         assetTypes.map { type -> percentages.map { it.getValue(type).toFloat() } }
     }
@@ -1848,7 +1882,7 @@ private fun AssetTypeHistoryChart(history: List<AssetTypeHistoryPoint>) {
                 Surface(color = colors[index % colors.size], shape = FolioShapeTokens.pill) { Spacer(Modifier.size(10.dp)) }
                 Spacer(Modifier.width(8.dp))
                 Text(typeLabel(assetType), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(ltrValue(formattedNumber(percentage, "%", 1, 0)), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+                Text(ltrValue(formattedNumber(percentage, "%", 1, 0, financialLocale)), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -1857,7 +1891,9 @@ private fun AssetTypeHistoryChart(history: List<AssetTypeHistoryPoint>) {
         Column(Modifier.width(44.dp).fillMaxHeight().padding(end=6.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
             axisLabels.forEach { Tiny(it) }
         }
-        val labels = assetTypes.map { type -> "${typeLabel(type)} ${percentageLabel(selectedPercentages.getValue(type).toFloat())}" }
+        val labels = assetTypes.map { type ->
+            "${typeLabel(type)} ${percentageLabel(selectedPercentages.getValue(type).toFloat(), financialLocale)}"
+        }
         val summary = "${stringResource(R.string.asset_type_percentage_history)} · ${dateFormat.format(selected.capturedAt)} · ${labels.joinToString(", ") }"
         TimeSeriesCanvas(series, timeFractions, selectedIndex, axis.lower, axis.upper, axis.ticks, colors,
             Modifier.weight(1f).fillMaxHeight().padding(vertical = 6.dp)
@@ -2822,7 +2858,7 @@ private fun AssetForm(
                                 modifier = Modifier.weight(1f),
                             )
                             FolioFinancialValue(
-                                value = "${formattedNumber(openingBookValue, "", 2, 0)} $currency",
+                                value = "${formattedNumber(openingBookValue, "", 2, 0, financialDisplayLocale())} $currency",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )

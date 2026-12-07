@@ -59,12 +59,12 @@ import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioMessageKind
 import com.example.folio.presentation.design.FolioSelector
 import com.example.folio.presentation.design.LocalFolioSemanticColors
+import com.example.folio.util.financialPercentFormat
 import com.example.folio.util.withEnglishDigits
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
-import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -646,12 +646,10 @@ private fun alertDateTime(value: Instant, locale: Locale): String =
         .format(value)
 
 private fun formatAlertDelta(delta: BigDecimal, locale: Locale): String {
-    val formatter = NumberFormat.getPercentInstance(locale.withEnglishDigits()).apply {
-        minimumFractionDigits = 0
-        maximumFractionDigits = 2
-        roundingMode = RoundingMode.HALF_UP
-    }
-    val formatted = formatter.format(delta)
+    val formatted = financialPercentFormat(
+        locale = locale,
+        maximumFractionDigits = 2,
+    ).format(delta)
     return if (delta.signum() > 0) "+$formatted" else formatted
 }
 
