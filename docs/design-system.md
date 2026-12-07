@@ -1,50 +1,341 @@
 # Folio design system
 
-Folio uses one light and dark palette across the Compose app, Glance widgets, Android theme resources, and widget picker previews. Compose and Glance keep native UI components; both draw from the shared tokens in `FolioTokens.kt`.
+This is the implementation guide for new Folio screens, feature flows, and home-screen widgets. Shared definitions live in [FolioTokens.kt](../app/src/main/java/com/example/folio/presentation/design/FolioTokens.kt), [FolioTheme.kt](../app/src/main/java/com/example/folio/presentation/design/FolioTheme.kt), [FolioComponents.kt](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt), and [FolioWidgetTheme.kt](../app/src/main/java/com/example/folio/presentation/widget/FolioWidgetTheme.kt). Use those definitions as the source of truth; this guide records the current values and how production code uses them.
 
-The app supports Dark, Light, and System appearance. The selected appearance is also applied to both widgets through `FolioWidgetTheme`.
+The guide distinguishes:
 
-## Color roles
+- **Established default** — provided by a shared Folio component or token and suitable for new work.
+- **Observed exception** — existing screen-specific behavior or literal; do not copy it as a system rule.
+- **Open decision** — the implementation does not establish one app-wide answer.
 
-| Role | Light | Dark |
+## Foundations
+
+### Appearance and precedence
+
+[AppTheme.kt](../app/src/main/java/com/example/folio/presentation/AppTheme.kt) defines `AppTheme.DARK`, `AppTheme.LIGHT`, and `AppTheme.SYSTEM`. `ThemePreferences` persists the selected value under `theme` in `app_preferences`; a missing or unknown preference resolves to `SYSTEM`.
+
+| Selection | Compose appearance | Live Glance widget appearance |
 | --- | --- | --- |
-| Background and surface | `#F7F8FA` / `#FFFFFF` | `#051424` |
-| Surface variant | `#F0F2F5` | `#122131` |
-| Main text | `#171C25` | `#D4E4FA` |
-| Muted text | `#555D67` | `#D8C3AD` |
-| Primary | `#855300` | `#FFC174` |
-| Secondary | `#006B4F` | `#4EDEA3` |
-| Gain / container | `#006B4F` / `#D8F3E8` | `#4EDEA3` / `#123F38` |
-| Loss / container | `#B3261E` / `#F9E1E4` | `#FFB4AB` / `#4B2634` |
-| Warning / container | `#855300` / `#FFEAC2` | `#FFC174` / `#44371F` |
-| Border | `#E3DAD0` | `#273647` |
-| Disabled | `#79716A` | `#A08E7A` |
+| `AppTheme.DARK` | `FolioDarkColorScheme` and `FolioDarkSemanticColors` | Dark Folio providers are fixed for both launcher day and night modes |
+| `AppTheme.LIGHT` | `FolioLightColorScheme` and `FolioLightSemanticColors` | Light Folio providers are fixed for both launcher day and night modes |
+| `AppTheme.SYSTEM` | Uses `isSystemInDarkTheme()` | Day/night `ColorProviders` resolve from system appearance |
 
-The eight allocation colors are shared between charts, widgets, and previews: `#4EDEA3`, `#FFC174`, `#C7C8FF`, `#D8C3AD`, `#5BC0EB`, `#E28F63`, `#5FADB7`, and `#9B8CFF`.
+`FolioTheme` is the Compose root and `FolioWidgetTheme` is the Glance root. The Android XML theme and picker preview resources use Android's `values` and `values-night` qualifiers. Those XML resources follow system night mode; the app's explicit appearance choice is passed to Compose and to live widgets. See [Theme.Folio resources](../app/src/main/res/values/themes.xml), [night Theme.Folio resources](../app/src/main/res/values-night/themes.xml), and the widget appearance section below.
 
-## Dimensions and type
+### Color roles
 
-| Token group | Values |
+For ordinary UI, use the relevant `MaterialTheme.colorScheme` role. For domain status, use `LocalFolioSemanticColors.current`. Do not place palette literals in a screen. The exact Compose schemes are `FolioLightColorScheme` and `FolioDarkColorScheme` in [FolioTokens.kt](../app/src/main/java/com/example/folio/presentation/design/FolioTokens.kt).
+
+| Material role | Light | Dark |
+| --- | --- | --- |
+| `background` | `#F7F8FA` | `#051424` |
+| `onBackground` | `#171C25` | `#D4E4FA` |
+| `surface` | `#FFFFFF` | `#051424` |
+| `onSurface` | `#171C25` | `#D4E4FA` |
+| `surfaceVariant` | `#F0F2F5` | `#122131` |
+| `onSurfaceVariant` | `#555D67` | `#D8C3AD` |
+| `primary` | `#855300` | `#FFC174` |
+| `onPrimary` | `#FFFFFF` | `#472A00` |
+| `primaryContainer` | `#FFDDB8` | `#F59E0B` |
+| `onPrimaryContainer` | `#2A1700` | `#613B00` |
+| `secondary` | `#006B4F` | `#4EDEA3` |
+| `onSecondary` | `#FFFFFF` | `#003824` |
+| `secondaryContainer` | `#B5F1D5` | `#00A572` |
+| `onSecondaryContainer` | `#002113` | `#00311F` |
+| `tertiary` | `#4B4F9B` | `#C7C8FF` |
+| `onTertiary` | `#FFFFFF` | `#1000A9` |
+| `tertiaryContainer` | `#DEDEFF` | `#34365F` |
+| `onTertiaryContainer` | `#17174F` | `#E1E1FF` |
+| `error` | `#B3261E` | `#FFB4AB` |
+| `onError` | `#FFFFFF` | `#690005` |
+| `errorContainer` | `#F9DEDC` | `#93000A` |
+| `onErrorContainer` | `#410E0B` | `#FFDAD6` |
+| `outline` | `#79716A` | `#A08E7A` |
+| `outlineVariant` | `#E3DAD0` | `#273647` |
+| `inverseSurface` | `#30323A` | `#D4E4FA` |
+| `inverseOnSurface` | `#F1F0F4` | `#233143` |
+| `inversePrimary` | `#FFC174` | `#855300` |
+| `scrim` | `#000000` | `#000000` |
+
+Semantic roles are defined by `FolioLightSemanticColors` and `FolioDarkSemanticColors` in the same file. Use gain/loss for financial direction, warning for stale or attention state, the matching container for a status background, border for domain dividers, and the ordered allocation series for chart/legend identity.
+
+| Semantic role | Light | Dark |
+| --- | --- | --- |
+| `gain` | `#006B4F` | `#4EDEA3` |
+| `loss` | `#B3261E` | `#FFB4AB` |
+| `warning` | `#855300` | `#FFC174` |
+| `gainContainer` | `#D8F3E8` | `#123F38` |
+| `lossContainer` | `#F9E1E4` | `#4B2634` |
+| `warningContainer` | `#FFEAC2` | `#44371F` |
+| `disabled` | `#79716A` | `#A08E7A` |
+| `border` | `#E3DAD0` | `#273647` |
+
+The semantic `lossContainer` (`#F9E1E4` in light mode) is intentionally a different value from Material `errorContainer` (`#F9DEDC`). Keep the roles distinct. `allocationSeries` has the same eight colors in both modes and in this order:
+
+1. `#4EDEA3`
+2. `#FFC174`
+3. `#C7C8FF`
+4. `#D8C3AD`
+5. `#5BC0EB`
+6. `#E28F63`
+7. `#5FADB7`
+8. `#9B8CFF`
+
+The domain roles are also exposed to Glance through `LocalFolioWidgetSemanticColors`. Use the Material scheme for general surfaces, text, and controls, and the semantic local for gain, loss, warning, containers, disabled custom content, borders, and allocation colors. Keep a signed value or status label with color-coded values so color is not the only signal.
+
+### Typography
+
+`FolioTypography` is `Typography()` with Material 3 defaults; Folio does not currently install a custom font family or redefine individual Compose type roles. Use `MaterialTheme.typography` roles such as `headlineMedium`, `titleLarge`, `titleMedium`, `bodyMedium`, and `labelSmall` according to hierarchy. Shared components show the actual usage in [FolioComponents.kt](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt).
+
+Glance has its own explicit `FolioWidgetTokens.Type` sizes. They are `caption` 9sp, `small` 10sp, `body` 11sp, `bodyLarge` 12sp, `title` 13sp, `titleLarge` 14sp, `heading` 15sp, `priceCompact` 16sp, `badge` 17sp, `compactTotalLong` (same as `badge`, 17sp), `price` 19sp, `totalCompact` 22sp, `totalMedium` 28sp, and `totalLarge` 32sp.
+
+### Spacing, sizes, shapes, and elevation
+
+Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the ordered scale.
+
+| Token | Value |
 | --- | --- |
-| Compose spacing | 4, 8, 12, 16, 24, 32 dp |
-| Compose icon sizes | 16, 20, 24 dp |
-| Compose corner radii | 8, 12, 16 dp, and pill |
-| Surface elevation | 0, 1, 3 dp |
-| Minimum interactive target | 48 dp |
-| Motion | Short 150 ms; medium 250 ms |
-| Compose typography | Material 3 `Typography` roles |
-| Glance typography and widget geometry | Named roles in `FolioWidgetTokens` |
+| `FolioSpacing.extraSmall` | 4dp |
+| `FolioSpacing.small` | 8dp |
+| `FolioSpacing.medium` | 12dp |
+| `FolioSpacing.large` | 16dp |
+| `FolioSpacing.extraLarge` | 24dp |
+| `FolioSpacing.extraExtraLarge` | 32dp |
+| `FolioIconSize.small` | 16dp |
+| `FolioIconSize.medium` | 20dp |
+| `FolioIconSize.large` | 24dp |
+| `FolioMinimumTouchTarget` | 48dp |
+| `FolioShapeTokens.small` | 8dp corners |
+| `FolioShapeTokens.medium` | 12dp corners |
+| `FolioShapeTokens.large` | 16dp corners |
+| `FolioShapeTokens.pill` | 50% rounded corners (`RoundedCornerShape(50)`) |
+| `FolioElevation.level0` | 0dp |
+| `FolioElevation.level1` | 1dp |
+| `FolioElevation.level2` | 3dp |
+| `FolioMotion.SHORT_MILLIS` | 150ms |
+| `FolioMotion.MEDIUM_MILLIS` | 250ms |
 
-Widget-specific roles cover action targets and icons, card and row corners, compact and expanded text sizes, row spacing, and allocation bars. Width and height breakpoints remain in each widget layout because they describe responsive behavior rather than a reusable visual style.
+`FolioShapes` maps Material shape roles to these corner tokens: `extraSmall` uses `small`; `small` and `medium` use `medium`; `large` and `extraLarge` use `large`. `FolioCard` uses the large token and the elevation levels for default, pressed/focused, and hovered/dragged states.
 
-## Compose
+`FolioMotion` is defined and checked by `FolioTokensTest`, but no production screen currently consumes these values. Treat them as available tokens, not as evidence of an established animation timing pattern.
 
-`FolioTheme` maps the selected appearance to `FolioLightColorScheme` or `FolioDarkColorScheme`, `FolioTypography`, `FolioShapes`, and the matching semantic colors. Use `MaterialTheme` for component styling and `LocalFolioSemanticColors` for gain, loss, warning, disabled, border, and allocation roles. Use `FolioButtonRow` for paired form actions, with each button taking equal width.
+### Icons and touch targets
 
-Use the `FolioPage` footer slot to keep form actions fixed while page content scrolls. Use `FolioSelector(labelAbove = true)` for an external selector label and `FolioField.suffix` for a trailing unit. Set `FolioChoiceChips(equalWidth = true)` for short, fixed option groups that should fill a row evenly.
+Use `FolioIconSize` for Compose icon dimensions. `FolioIcons` provides the shared `Dashboard`, `AccountBalanceWallet`, and `ReceiptLong` vectors; use Material icons where there is no Folio-specific glyph. See [FolioIcons.kt](../app/src/main/java/com/example/folio/presentation/icons/FolioIcons.kt).
 
-## Glance widgets
+Use `FolioIconAction` for labeled icon buttons and pass a localized `contentDescription`. Decorative icons should use a null description when their adjacent text already communicates the meaning. Shared buttons, chips, selectors, and `FolioListRow` apply a 48dp minimum height; `FolioIconAction` applies the minimum to both dimensions. Widget action wrappers use a 48dp clickable area around a 32dp visible button. These are component guarantees, not proof that every legacy clickable control has a 48dp target.
 
-`FolioWidgetTheme` adapts the same color and semantic tokens to Glance `ColorProvider` values. Widget layouts use `FolioWidgetTokens` for native Glance dimensions and type sizes while preserving their responsive breakpoints and financial text formatting.
+## Components
 
-Android XML theme colors and widget picker previews mirror these roles in `values/colors.xml` and `values-night/colors.xml`; keep those resource palettes aligned when changing Folio tokens. Static picker previews use system light/dark resource qualifiers, while live widgets follow the app's selected appearance.
+The shared component implementations are in [FolioComponents.kt](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt). Use a matching Folio component before styling an equivalent Material control locally. Variants and slots below describe the current function signatures and behavior.
+
+| Component | Use and meaningful variants/slots | States and production reference |
+| --- | --- | --- |
+| `FolioPage` | Standard scrollable page. Slots: optional subtitle, heading visibility, wrapping `actions`, action alignment, content, and a fixed `footer`. Tune `contentTopSpacing` only for a real layout need. | Content scrolls while footer stays outside the scroll area. Used for alert list/detail and the alert editor's pinned actions in [PriceAlertsScreen.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertsScreen.kt) and [PriceAlertEditor.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertEditor.kt). |
+| `FolioTopBar` | Contextual child-page title, required `onBack` and localized `backDescription`, optional action slot. | One-line ellipsized title and back icon action. Used by `PortfolioApp`. |
+| `FolioPrimaryButton` | Main action; optional leading icon, `enabled`, and shape. | Enabled/disabled. Used for adding and saving price alerts and widget configuration actions. |
+| `FolioSecondaryButton` | Alternate, cancel, or non-destructive action; optional leading icon, `enabled`, and shape. | Enabled/disabled outlined Material button. Used for alert pause/resume, edit, and cancel. |
+| `FolioDestructiveButton` | Destructive confirmation action. | Uses Material error/on-error colors and supports `enabled`. Used for alert deletion. |
+| `FolioButtonRow` | Full-width row for related actions; space children by `FolioSpacing.small`. | It does not assign equal widths automatically. Give each child `Modifier.weight(1f)` when the actions should be equal, as in `PriceAlertEditor`. |
+| `FolioIconAction` | Icon-only action with required `contentDescription`, optional `enabled` and `tint`. | Uses the 48dp target and 24dp icon. Used by contextual bars and widget configuration lists. |
+| `FolioCard` | Standard surface-variant card with a `ColumnScope` content slot and optional `contentPadding`. | Material card elevation responds to pressed, focused, hovered, and dragged states. Used for dashboard panels and alert cards. |
+| `FolioListRow` | Aligned row with optional `leading` and `trailing` slots, optional `onClick`, and configurable vertical padding. | 48dp minimum height; clickable only when `onClick` is supplied. Used by alert cards, market instrument results, and widget item lists. |
+| `FolioFinancialValue` | Display an already formatted financial or identifier string. Configure `color`, typography `style`, `fontWeight`, `maxLines`, and `isolateDirection`. | Ellipsizes at the line limit and applies left-to-right isolation by default. Used in alert detail and market search results. |
+| `FolioField` | Standard outlined text input. Supports label, supporting text, placeholder, error state, `singleLine`, enabled/read-only states, `KeyboardOptions`, leading/trailing icons, suffix, and `VisualTransformation`. | Converts Unicode decimal digits to English digits on input and callback. Used in alert editing, asset forms, and market search. |
+| `FolioChoiceChips` | Short choice group. Supports a label, custom `optionLabel`, centered wrapping, or `equalWidth` row layout. | Selected state comes from `selected`; options use FilterChip with the shared minimum height. Used for alert percentage suggestions and widget choices. |
+| `FolioSelector` | Single selection from a dropdown. Supports a composable option label and optional `labelAbove`. | Read-only exposed dropdown field; options have a 48dp minimum height. Used for alert targets and asset form choices. |
+| `FolioDialog` | Confirm/dismiss dialog with required title, message, button labels, and callbacks. Set `destructive` for destructive confirmation; `supportingError` and `working` are optional. | Working state shows progress and disables the buttons. Used to confirm alert deletion; the error and working variants are supported by the component but are not set in that production call. |
+| `FolioStateMessage` | Inline loading, error, empty, or informational feedback; optional title and action label/callback. | `FolioMessageKind.Loading` adds progress; all messages are polite live regions. Used in alert, market search, and widget configuration states. |
+
+### When to use Material directly
+
+Use a Folio wrapper whenever it expresses the same repeated purpose and behavior. Use native Material 3 components directly for a distinct control with no Folio equivalent, while still taking colors, typography, shapes, spacing, and touch sizes from Folio. The root `Scaffold`, `NavigationBar`, `SnackbarHost`, `HorizontalDivider`, `ModalBottomSheet`, and custom `Canvas` charts are examples with no shared Folio wrapper.
+
+If a direct Material pattern starts repeating with the same Folio-specific styling or state behavior, extend or add a named shared component and document it here. Do not wrap a one-off primitive solely to rename it.
+
+## Screens and flows
+
+### Page structure and navigation
+
+`PortfolioApp` owns `FolioTheme`, the root Material `Scaffold`, route state, the contextual top bar, and top-level navigation. Top-level routes are `dashboard`, `assets`, `transactions`, and `settings`; `FOLIO_TOP_LEVEL_ROUTES` and `isFolioTopLevelRoute` keep the bottom `AppNavigationBar` limited to those destinations. `FolioNavigationTest` covers that rule. Follow the existing `NavHost`/`NavController` route pattern and use `PriceAlertDestination` as the typed route example. See [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt).
+
+Use `FolioTopBar` on child routes. Its back callback should follow the destination's cancellation or discard behavior before popping. The current `BackHandler` explicitly cancels price-alert editor state before popping those editor routes; do not assume every destination has that custom handler.
+
+`PortfolioApp.Page` and `PanelCard` are private adapters to `FolioPage` and `FolioCard`, so the older portfolio routes still use the shared page/card primitives. New feature code should call the Folio components directly instead of adding another local alias.
+
+### Scrolling, insets, lists, and cards
+
+`FolioPage` uses a vertically scrolling content column padded 16dp horizontally and vertically. Its optional footer is laid out after the scroll area and remains fixed. The root `Scaffold` passes its `paddingValues` to `NavHost`. For forms that need to keep controls visible above the keyboard, follow the existing `FormPage` use of `Modifier.imePadding()` in `PortfolioApp.kt`.
+
+Use `FolioCard` for repeated card surfaces and `FolioListRow` for aligned row content and row actions. For bounded content and form/detail pages, the `FolioPage` column is the established shell. There is no shared lazy-list wrapper; `MarketInstrumentPicker` uses `LazyColumn` for search results. For a large or unbounded collection, use a lazy container appropriate to the screen and keep each row on the shared components rather than copying the current small-list loops.
+
+No app-wide wide-window navigation or custom insets abstraction is defined. The bottom navigation and `FolioPage` scrolling are the current phone layout. Treat a tablet/foldable two-pane arrangement as a separate design decision; do not invent a breakpoint from widget sizes.
+
+### Forms and validation
+
+Build common inputs with `FolioField`, `FolioSelector`, and `FolioChoiceChips`. Put validation text in `supportingText` with `isError = true` when it belongs to a field; use `FolioStateMessage(kind = Error)` for page-level feedback. Disable the primary action until required or invalid inputs are resolved, as `PriceAlertEditor` does for its target and threshold.
+
+Use a `FolioPage` footer with `FolioButtonRow` for actions that must stay visible while a longer form scrolls. Use explicit weights on buttons when equal widths are intended. `AssetForm`, `TransactionForm`, and `FormPage` in `PortfolioApp.kt` show the current shared field and selector adapters; `PriceAlertEditor` shows inline validation and a fixed footer.
+
+### Primary, secondary, and destructive actions
+
+Give a screen one clear primary action when the flow has a commit step. Use secondary actions for cancel, edit, pause, or navigation. Use `FolioDestructiveButton` only for the destructive confirmation. Confirm destructive actions with `FolioDialog(destructive = true)` before performing them, as `PriceAlertDetailScreen` does for deletion.
+
+### Dialogs, sheets, and feedback
+
+Use `FolioDialog` for confirmation and short, blocking decisions. Provide explicit localized confirm and dismiss labels. Set `working = true` while the operation is active and use `supportingError` for an error that belongs inside that dialog.
+
+There is no shared Folio bottom-sheet component. `PortfolioApp` uses Material `ModalBottomSheet` for the add-location flow. If a new flow needs a sheet, use the Material component with the Folio theme and spacing tokens; a recurring sheet pattern should become a shared component.
+
+Use `FolioStateMessage` for inline loading, empty, error, and informational feedback. `PortfolioApp` also owns a `SnackbarHostState` for global asynchronous errors with a retry action. Keep field errors near their field, page feedback near page content, and global retry feedback in the snackbar host.
+
+| State | Current Folio pattern |
+| --- | --- |
+| Loading | `FolioStateMessage(kind = Loading)` with progress; widgets show their own loading/update text |
+| Empty | `FolioStateMessage(kind = Empty)` with explanatory text and, where useful, a next action |
+| Error | `FolioStateMessage(kind = Error)` or field `supportingText`; use a retry action when retry is available |
+| Disabled | `enabled` on shared controls; explain missing prerequisites next to the action or field |
+| Success | No dedicated `Success` message kind exists. Saved alert notices currently use `FolioMessageKind.Info`. Keep that behavior consistent unless a success role is agreed and added to the shared component |
+
+## Content and financial data
+
+### Labels and feedback copy
+
+User-facing labels and messages are Android string resources, read with `stringResource` in Compose or `Context.getString` in Glance. Keep new copy in `values/strings.xml` and `values-fa/strings.xml`; use plural resources for counts and format arguments for values. Existing controls use action labels such as Save, Cancel, Delete, Pause, and Resume, and dialogs have distinct confirm and dismiss labels. No separate app-wide voice or tone guide is encoded. See [English strings](../app/src/main/res/values/strings.xml), [Persian strings](../app/src/main/res/values-fa/strings.xml), and the alert flows in [PriceAlertsScreen.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertsScreen.kt).
+
+### Financial formatting and signs
+
+There is no app-wide shared currency/percentage formatter. Formatting is owned by each financial domain today. Reuse the closest domain helper and keep units visible; do not copy one domain's rounding rule into another without a product decision.
+
+| Domain | Current implementation |
+| --- | --- |
+| Portfolio amounts | Private `number`, `formattedNumber`, `compact`, `compactUsd`, and `wholeUsd` helpers in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt). `formattedNumber` uses `Locale.US` grouping and caller-specified fraction digits. A null `number` displays the localized `unavailable` string. |
+| IRT portfolio total | `compact` uses `B IRT` at 1 billion or above with up to 2 fractional places and `M IRT` at 1 million or above with up to 1 place; those compact divisions use `RoundingMode.DOWN`. Smaller values show IRT with zero decimals. |
+| USD portfolio total | `compactUsd` uses `k`, `M`, or `B` at 1 thousand, 1 million, or 1 billion and rounds to 2 places with `HALF_UP`; `wholeUsd` rounds to zero places with `HALF_UP`. |
+| Portfolio change | `calculatePortfolioChange` rounds the percentage to 1 place with `HALF_UP`. `portfolioChangeBadgeText` shows explicit `+` or `-` for nonzero amount and percent; zero has no sign. These helpers are in `PortfolioApp.kt`. |
+| Loan calculator | [LoanCalculatorScreen.kt](../app/src/main/java/com/example/folio/presentation/LoanCalculatorScreen.kt) uses the active locale with Latin digits for grouped whole-number inputs/outputs; its percent formatter allows up to 2 decimals. Parsing and validation live in [LoanCalculator.kt](../app/src/main/java/com/example/folio/presentation/LoanCalculator.kt). |
+| Price alerts | [PriceAlertEditor.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertEditor.kt) and [AlertTargetParser.kt](../app/src/main/java/com/example/folio/presentation/alert/AlertTargetParser.kt) use locale-aware number parsing/formatting with English digits. The percent change suggestion is calculated from the current quote and selected percentage. |
+| Formula values | `formatMarketFormulaValue` in [MarketFormulaPresentation.kt](../app/src/main/java/com/example/folio/presentation/widget/MarketFormulaPresentation.kt) uses the display locale with English digits, at most 8 significant digits, `HALF_UP`, and scientific notation below 0.000001 or at/above 1,000,000,000. |
+| Live market widget | [AssetPriceWidgetPresentation.kt](../app/src/main/java/com/example/folio/presentation/widget/AssetPriceWidgetPresentation.kt) preserves the provider's native quote currency; it does not convert it. Its presentation tests cover native IRT and USDT output. |
+| Portfolio widget | `formatPortfolioWidgetTotal` in `WidgetLayout.kt` formats hidden totals as `••••`, missing totals with the localized unavailable label, and visible amounts with IRT compaction or USD precision. It also creates a matching spoken description. |
+
+`FolioFinancialValue` applies `isolateFinancialText` by default so Latin financial notation keeps its order inside Persian RTL text. Set `isolateDirection = false` only when the value has already been isolated by its formatter. `FolioField` converts typed decimal digits to English digits; locale-specific separators remain the responsibility of the relevant parser. The [financial direction helper](../app/src/main/java/com/example/folio/presentation/design/FinancialTextDirection.kt) and [English digit helpers](../app/src/main/java/com/example/folio/util/EnglishDigits.kt) are shared support code.
+
+### Gain, loss, charts, missing, and stale data
+
+Use the sign plus `LocalFolioSemanticColors.current.gain` or `.loss` for financial direction. Use `.warning` for stale or attention state. Keep the number, label, or status text visible alongside that color.
+
+`AllocationCakeChart` takes its ordered colors from `allocationSeries`, wraps only when there are more slices than colors, and repeats the same color in the legend. `PortfolioAllocationRow` uses the same ordered series in Glance. Keep allocation color identity stable within one chart and use the matching legend label. The chart and shared series are in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) and [FolioTokens.kt](../app/src/main/java/com/example/folio/presentation/design/FolioTokens.kt).
+
+Unavailable values use the localized `unavailable` resource in portfolio screens and widgets. The portfolio widget has a distinct masked-total state (`••••`). Market-watch rows expose refresh failure, unsupported quote, stale freshness, and cached quote age; stale/error status uses the warning role and the row accessibility description contains the instrument, state, price, and change. Alert flows explain waiting for a quote or a stale/source condition inline. See [AssetPriceWidget.kt](../app/src/main/java/com/example/folio/presentation/widget/AssetPriceWidget.kt), [WidgetLayout.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetLayout.kt), and [PriceAlertEditor.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertEditor.kt).
+
+## Accessibility and adaptation
+
+- Use `FolioIconAction`'s required description for icon-only actions. Give custom actionable rows a useful combined description when separate children do not communicate the whole action; `PriceAlertsScreen` and widget rows show this pattern.
+- `FolioStateMessage` sets `LiveRegionMode.Polite`. Use it for dynamic state announcements rather than plain text that changes silently.
+- Shared touch controls use `FolioMinimumTouchTarget` (48dp). Check any direct Material or custom clickable control that bypasses those components.
+- Keep text in `sp` through Material typography roles and `FolioWidgetTokens.Type`. Preserve line limits and ellipsis only where the content remains understandable; test longer localized labels and financial values.
+- Use `FolioFinancialValue`/`isolateFinancialText` for financial values in RTL layouts. The chart has a screen-specific semantics summary, previous/next accessibility actions, focus support, and arrow/Home/End key handling in `PortfolioApp.chartNavigation`.
+- Use `KeyboardOptions` for the intended input type. No shared keyboard-focus traversal pattern is defined beyond the chart's explicit focus support.
+- `FolioPage` wraps page actions with `FlowRow`, and several widget layouts branch on actual `LocalSize`. The app has no shared phone/tablet breakpoint or wide-window navigation pattern.
+
+The Compose color and token tests do not prove contrast for every foreground/background pair. Visually check text and controls in both appearance modes, confirm TalkBack labels and state announcements, and check touch bounds, large font scale, RTL, small widths, and keyboard overlap on device. For wide layouts, agree on the navigation and pane behavior before selecting a breakpoint.
+
+## Widgets and Android resources
+
+### Glance theme and tokens
+
+Wrap every Glance surface with `FolioWidgetTheme`. Use `GlanceTheme.colors` for general Material roles and `LocalFolioWidgetSemanticColors.current` for domain roles. Both `PortfolioWidgetLayout` and `AssetPriceWidgetLayout` apply the stored `ThemePreferences` choice. Live widgets use `SizeMode.Exact` and read `LocalSize`; they render the chosen appearance and live data state at the launcher's current size. See [PortfolioWidget.kt](../app/src/main/java/com/example/folio/presentation/widget/PortfolioWidget.kt), [AssetPriceWidget.kt](../app/src/main/java/com/example/folio/presentation/widget/AssetPriceWidget.kt), and [WidgetLayout.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetLayout.kt) for provider and rendering behavior.
+
+Widget-only styles are declared in `FolioWidgetTokens` in [FolioTokens.kt](../app/src/main/java/com/example/folio/presentation/design/FolioTokens.kt). These named values are exact; shared-spacing aliases resolve to the Compose token listed in parentheses.
+
+| Group | Token | Value |
+| --- | --- | --- |
+| Spacing | `Spacing.contentHorizontal` | 8dp (`FolioSpacing.small`) |
+| Spacing | `Spacing.compactContentVertical` | 4dp (`FolioSpacing.extraSmall`) |
+| Spacing | `Spacing.tiny` | 2dp |
+| Spacing | `Spacing.headerCompactTop` | 4dp |
+| Spacing | `Spacing.headerExpandedTop` | 8dp |
+| Spacing | `Spacing.headerBottom` | 10dp |
+| Spacing | `Spacing.headerDividerGap` | 10dp |
+| Spacing | `Spacing.marketRowBadgeGap` | 10dp |
+| Spacing | `Spacing.stateHorizontal` | 6dp |
+| Spacing | `Spacing.stateVertical` | 2dp |
+| Spacing | `Spacing.changeChipCompactHorizontal` | 6dp |
+| Spacing | `Spacing.changeChipExpandedHorizontal` | 8dp |
+| Spacing | `Spacing.changeChipVertical` | 3dp |
+| Spacing | `Spacing.allocationLabelGap` | 4dp |
+| Spacing | `Spacing.allocationValueGap` | 4dp |
+| Size | `Size.actionTarget` | 48dp (`FolioMinimumTouchTarget`) |
+| Size | `Size.dashboardIcon` | 40dp |
+| Size | `Size.actionButton` | 32dp |
+| Size | `Size.actionIcon` | 18dp |
+| Size | `Size.divider` | 1dp |
+| Size | `Size.badgeCompact` | 30dp |
+| Size | `Size.badgeExpanded` | 36dp |
+| Size | `Size.allocationBarCompact` | 32dp |
+| Size | `Size.allocationBarExpanded` | 72dp |
+| Size | `Size.allocationBarHeight` | 5dp |
+| Size | `Size.allocationRowCompact` | 14dp |
+| Size | `Size.allocationRowExpanded` | 20dp |
+| Size | `Size.allocationValueCompact` | 44dp |
+| Size | `Size.allocationValueExpanded` | 58dp |
+| Shape | `Shape.widgetCard` | 28dp |
+| Shape | `Shape.marketWatchRow` | 18dp |
+| Shape | `Shape.actionButton` | 12dp |
+| Shape | `Shape.badgeCompact` | 10dp |
+| Shape | `Shape.badgeExpanded` | 12dp |
+| Shape | `Shape.stateChip` | 6dp |
+| Shape | `Shape.changeChip` | 7dp |
+| Shape | `Shape.allocationBar` | 3dp |
+
+Use the exact `FolioWidgetTokens` group in the path: for example, `FolioWidgetTokens.Size.actionTarget`, `FolioWidgetTokens.Spacing.headerBottom`, and `FolioWidgetTokens.Shape.widgetCard`.
+
+### Compact and expanded behavior
+
+The breakpoints describe widget content behavior, so they remain next to each widget layout rather than being promoted to shared visual tokens.
+
+| Widget | Current responsive behavior |
+| --- | --- |
+| `AssetPriceWidget` | Compact when width is below 320dp or height below 220dp. Header title is full at width 320dp or more, compact at 240dp or more, and omitted below 240dp. Row height and visible-row calculations use the actual widget height. |
+| `PortfolioWidget` | Expanded when width is at least 280dp and height at least 244dp. The total label appears at width 224dp and height 186dp or above. Compact mode reduces the rows shown and type sizes. |
+
+Both breakpoints are implemented in `AssetPriceWidgetLayout` and `PortfolioWidgetLayout`, respectively. Check both compact and expanded sizes for widget changes that touch shared layout, text, or actions. The provider minimum/maximum sizes and cell targets are in [widget_dimensions.xml](../app/src/main/res/values/widget_dimensions.xml); provider metadata is in [asset_price_widget_info.xml](../app/src/main/res/xml/asset_price_widget_info.xml) and [portfolio_widget_info.xml](../app/src/main/res/xml/portfolio_widget_info.xml).
+
+### Picker previews and XML themes
+
+The light palette resource file is [values/colors.xml](../app/src/main/res/values/colors.xml); the night palette is [values-night/colors.xml](../app/src/main/res/values-night/colors.xml). Keep their shared names and values aligned with `FolioLightColorScheme`, `FolioDarkColorScheme`, and the semantic colors when a shared role used by XML changes.
+
+The XML roles are `folio_system_background`, `folio_system_foreground`, `folio_primary`, `folio_primary_variant`, `folio_on_primary`, `folio_primary_container`, `folio_on_primary_container`, `folio_secondary`, `folio_on_secondary`, `folio_secondary_container`, `folio_on_secondary_container`, `folio_tertiary_container`, `folio_on_tertiary_container`, `folio_surface`, `folio_surface_variant`, `folio_on_surface`, `folio_on_surface_variant`, `folio_border`, `folio_gain`, `folio_gain_container`, `folio_loss`, `folio_loss_container`, `folio_warning`, `folio_warning_container`, `folio_disabled`, and `folio_allocation_1` through `folio_allocation_8`. `Theme.Folio` uses these resources for the Android Material Components theme and system bars.
+
+The widget providers point `android:previewLayout` and `android:previewImage` at static resources: [widget_asset_price_preview.xml](../app/src/main/res/layout/widget_asset_price_preview.xml), [widget_portfolio_preview.xml](../app/src/main/res/layout/widget_portfolio_preview.xml), [widget_asset_price_preview drawable](../app/src/main/res/drawable/widget_asset_price_preview.xml), and [widget_portfolio_preview drawable](../app/src/main/res/drawable/widget_portfolio_preview.xml). Layout previews use the qualified XML color resources, but have their own dimensions and sample content; the market preview also contains the one-off tint `#FF9AA9BC`. Do not treat those literals as Glance tokens.
+
+A picker image/layout is a static sample. It does not run the widget's loading, stale, failed, hidden-value, or saved appearance logic. Verify live widget rendering separately in a launcher or device preview, including the app's selected appearance and the compact/expanded layouts.
+
+## Building a new feature
+
+- [ ] Pick the closest production flow to extend: dashboard pages in `PortfolioApp.kt`, alert list/editor in `PriceAlertsScreen.kt` and `PriceAlertEditor.kt`, or widget setup in `WidgetConfigurationScreen.kt`.
+- [ ] Build under `FolioTheme`; use `FolioPage`, `FolioTopBar`, `FolioCard`, and the matching action/input/state components before writing a local equivalent.
+- [ ] Use `MaterialTheme` roles, `LocalFolioSemanticColors`, and the named spacing, icon, shape, elevation, and touch tokens. Do not add palette literals to UI code.
+- [ ] Cover loading, empty, error, disabled, success, and destructive-confirmation paths that the feature can reach. Use localized strings and keep labels/actions explicit.
+- [ ] Format money, percentages, units, signs, and missing/stale states with the closest domain formatter; document the chosen policy if no helper applies.
+- [ ] Add semantics and descriptions for icon-only or custom clickable controls; verify field errors, announcements, keyboard behavior, RTL, and larger fonts.
+- [ ] Check light and dark appearance. For screen layouts, check a narrow width and the largest supported text scale; for widgets, check compact and expanded live sizes and the static picker preview separately.
+- [ ] If a role or reusable pattern is genuinely missing, add a named shared token/component and document its purpose in `FolioTokens.kt`, `FolioComponents.kt`, or this guide as appropriate. Keep Kotlin, widget, XML light, and XML night roles aligned.
+- [ ] Use available previews and tests as supporting checks. Current coverage includes four loan-calculator previews, `FolioTokensTest`, `FolioNavigationTest`, `FinancialTextDirectionTest`, and widget presentation tests. Those tests are unit coverage; no Compose UI-test fixture is present today.
+
+## Observed exceptions and open decisions
+
+These notes keep current implementation evidence separate from the target defaults above.
+
+- **Observed custom selection patterns:** `AssetStatusSelector` and `HistoryRangeSelector` in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) use custom `Surface` and `selectable` radio-button groups; the first also weights segments unequally. `FolioChoiceChips` is the generic short-choice default when its selected-chip semantics and layout fit. Preserve a custom radio group only for a distinct need; make a shared variant if that pattern recurs. Production `FilterChip` calls currently live inside `FolioChoiceChips`.
+- **Observed direct Material card and local dimensions:** [WidgetManagementScreen.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetManagementScreen.kt) uses native Cards with `surfaceContainerLow` and values such as 20dp and 12dp padding; the general shared card remains `FolioCard` with `surfaceVariant`. [AddAssetMarketLookupField.kt](../app/src/main/java/com/example/folio/presentation/components/AddAssetMarketLookupField.kt) has its own 64dp result row and 96dp ticker width; the portfolio chart in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) uses chart-specific diameter and stroke sizes. These are existing local layouts, not entries in the shared spacing scale.
+- **Observed widget preview exception:** the static market picker preview has inline dimensions and tint in XML. Live Glance UI uses `FolioWidgetTokens`; static preview resource values still require separate review.
+- **Open — app-wide financial formatting:** portfolio, loan, alert, formula, and widget formatters differ in locale, fraction digits, and rounding. No shared policy/helper resolves which should be used for a new cross-domain value.
+- **Open — success feedback role:** `FolioMessageKind` has Loading, Error, Empty, and Info; saved notices use Info. There is no dedicated success color/message contract.
+- **Open — wide-screen and insets behavior:** phone navigation, page scrolling, and form IME padding are implemented, but the app has no shared tablet/foldable navigation, custom inset, or window-size breakpoint policy.
+- **Open — motion and sheets:** `FolioMotion` is not consumed by production screens, and the add-location sheet is a one-off Material `ModalBottomSheet`. Timing and reusable sheet behavior have not been established.
+
+### Audit evidence
+
+The guide was checked against [FolioTokensTest.kt](../app/src/test/java/com/example/folio/presentation/design/FolioTokensTest.kt), [FolioNavigationTest.kt](../app/src/test/java/com/example/folio/presentation/FolioNavigationTest.kt), [FinancialTextDirectionTest.kt](../app/src/test/java/com/example/folio/presentation/design/FinancialTextDirectionTest.kt), [AssetPriceWidgetPresentationTest.kt](../app/src/test/java/com/example/folio/presentation/widget/AssetPriceWidgetPresentationTest.kt), and [PortfolioWidgetPresentationTest.kt](../app/src/test/java/com/example/folio/presentation/widget/PortfolioWidgetPresentationTest.kt). The only Compose previews currently found are in [LoanCalculatorScreen.kt](../app/src/main/java/com/example/folio/presentation/LoanCalculatorScreen.kt): English light/dark and Persian light/dark. These previews support palette and RTL inspection; the external inflation section is in its loading state in preview.
