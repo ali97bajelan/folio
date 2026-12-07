@@ -1,5 +1,7 @@
 package com.example.folio.presentation.design
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -482,16 +484,22 @@ fun <T> FolioSegmentedSelector(
         ) {
             options.forEach { option ->
                 val isSelected = option == selected
-                val contentColor = when {
-                    !isSelected -> MaterialTheme.colorScheme.onSurfaceVariant
-                    expandToWidth -> MaterialTheme.colorScheme.onPrimary
-                    else -> MaterialTheme.colorScheme.onPrimaryContainer
-                }
-                val containerColor = when {
-                    !isSelected -> Color.Transparent
-                    expandToWidth -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.primaryContainer
-                }
+                val contentColor by animateColorAsState(
+                    targetValue = when {
+                        !isSelected -> MaterialTheme.colorScheme.onSurfaceVariant
+                        expandToWidth -> MaterialTheme.colorScheme.onPrimary
+                        else -> MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    animationSpec = tween(durationMillis = FolioMotion.SHORT_MILLIS),
+                )
+                val containerColor by animateColorAsState(
+                    targetValue = when {
+                        !isSelected -> Color.Transparent
+                        expandToWidth -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.primaryContainer
+                    },
+                    animationSpec = tween(durationMillis = FolioMotion.SHORT_MILLIS),
+                )
                 val segmentModifier = Modifier
                     .then(if (expandToWidth) Modifier.weight(optionWeight(option)) else Modifier)
                     .heightIn(min = FolioMinimumTouchTarget)

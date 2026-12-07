@@ -121,7 +121,7 @@ Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the orde
 
 `FolioShapes` maps Material shape roles to these corner tokens: `extraSmall` uses `small`; `small` and `medium` use `medium`; `large` and `extraLarge` use `large`. `FolioCard` uses the large token and the elevation levels for default, pressed/focused, and hovered/dragged states.
 
-`FolioMotion` is defined and checked by `FolioTokensTest`, but no production screen currently consumes these values. Treat them as available tokens, not as evidence of an established animation timing pattern.
+Use `FolioMotion.SHORT_MILLIS` (150ms) for small state changes and `FolioMotion.MEDIUM_MILLIS` (250ms) for larger content-size changes. [FolioSegmentedSelector](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt) animates selected text/container colors with the short token; the add-location sheet in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) animates content resizing with the medium token. Prefer these tokens over local duration literals. Keep Material components' built-in entrance, exit, gesture, and ripple motion instead of layering custom timing over them.
 
 ### Icons and touch targets
 
@@ -190,7 +190,7 @@ Give a screen one clear primary action when the flow has a commit step. Use seco
 
 Use `FolioDialog` for confirmation and short, blocking decisions. Provide explicit localized confirm and dismiss labels. Set `working = true` while the operation is active and use `supportingError` for an error that belongs inside that dialog.
 
-There is no shared Folio bottom-sheet component. `PortfolioApp` uses Material `ModalBottomSheet` for the add-location flow. If a new flow needs a sheet, use the Material component with the Folio theme and spacing tokens; a recurring sheet pattern should become a shared component.
+Use Material 3 `ModalBottomSheet` directly under `FolioTheme`; Folio has one production sheet, so a shared wrapper would only rename a one-off. The add-location sheet in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) is the reference: it uses `FolioShapeTokens.large`, skips partial expansion, keeps Material's default drag handle and open/close motion, and closes from cancel, successful save, existing-location selection, swipe, or back dismissal. Its content scrolls above a 560dp maximum and uses `FolioSpacing`; content-size changes use `FolioMotion.MEDIUM_MILLIS`. Follow these defaults for a new sheet. Extract a Folio sheet component only if another flow repeats the same styling or state behavior.
 
 Use `FolioStateMessage` for inline loading, empty, error, informational, and success feedback. Use `Success` after an operation completes, with explicit confirmation copy; it colors the message with `MaterialTheme.colorScheme.secondary`. `Info` remains for context or attention notices. `PortfolioApp` also owns a `SnackbarHostState` for global asynchronous errors with a retry action. Keep field errors near their field, page feedback near page content, and global retry feedback in the snackbar host.
 
@@ -344,7 +344,7 @@ These notes distinguish established conventions, observed exceptions, and unreso
 - **Established financial formatting default:** use `financialNumberFormat`, `formatFinancialNumber`, or `financialPercentFormat` from [FinancialFormatters.kt](../app/src/main/java/com/example/folio/util/FinancialFormatters.kt) with the active app/widget locale. Shared behavior is Latin digits and `HALF_UP` rounding by default; each domain must still choose meaningful precision, grouping, units, and sign behavior. Existing truncation, provider precision, percent-point values, and formula notation are intentional domain policies documented above.
 - **Established success feedback default:** `FolioMessageKind.Success` in [FolioComponents.kt](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt) uses `MaterialTheme.colorScheme.secondary` for message text. Apply it to completed operations with explicit confirmation copy; keep `Info` for context and attention notices. Saved and deleted alert notices in [PriceAlertsScreen.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertsScreen.kt) are the production reference.
 - **Open — wide-screen and insets behavior:** phone navigation, page scrolling, and form IME padding are implemented, but the app has no shared tablet/foldable navigation, custom inset, or window-size breakpoint policy.
-- **Open — motion and sheets:** `FolioMotion` is not consumed by production screens, and the add-location sheet is a one-off Material `ModalBottomSheet`. Timing and reusable sheet behavior have not been established.
+- **Established motion and sheet defaults:** use `FolioMotion.SHORT_MILLIS` for small state transitions and `FolioMotion.MEDIUM_MILLIS` for content-size changes. Material `ModalBottomSheet` keeps its native show/hide and drag motion; use the add-location sheet as the direct-Material reference and add a Folio wrapper only after the behavior recurs.
 
 ### Audit evidence
 

@@ -1,5 +1,7 @@
 package com.example.folio.presentation
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import com.example.folio.PortfolioCodes
 import com.example.folio.FolioApplication
 import android.Manifest
@@ -3049,9 +3051,13 @@ private fun AssetForm(
         ModalBottomSheet(
             onDismissRequest = { showLocationSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = FolioShapeTokens.large,
         ) {
             Column(
                 modifier = Modifier
+                    .animateContentSize(
+                        animationSpec = tween(durationMillis = FolioMotion.MEDIUM_MILLIS),
+                    )
                     .fillMaxWidth()
                     .heightIn(max = 560.dp)
                     .verticalScroll(rememberScrollState())
