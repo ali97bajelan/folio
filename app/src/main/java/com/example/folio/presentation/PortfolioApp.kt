@@ -846,6 +846,7 @@ private fun Dashboard(
     val isRefreshing by vm.isRefreshing.collectAsStateWithLifecycle()
     val dash by vm.dashboard.collectAsStateWithLifecycle()
     val history by vm.portfolioHistory.collectAsStateWithLifecycle()
+    val assetTypeHistory by vm.assetTypeHistory.collectAsStateWithLifecycle()
     var displayCurrency by rememberSaveable { mutableStateOf(PortfolioCodes.IRT) }
 
     Page(
@@ -907,7 +908,13 @@ private fun Dashboard(
         Spacer(Modifier.height(FolioSpacing.medium))
         PanelCard(Modifier.fillMaxWidth()) { PortfolioHistoryChart(history, displayCurrency) }
         Spacer(Modifier.height(FolioSpacing.medium))
-        PanelCard(Modifier.fillMaxWidth()) { AllocationCakeChart(dash.rows, displayCurrency) }
+        PanelCard(Modifier.fillMaxWidth()) {
+            AllocationCakeChart(
+                dash.rows,
+                displayCurrency,
+                assetTypeHistory.lastOrNull()?.values,
+            )
+        }
 
     }
 }
@@ -960,13 +967,33 @@ private fun allocationSlices(rows: List<AssetRow>, currency: String): List<Alloc
         .sortedByDescending { it.value }
 
 @Composable
-private fun AllocationCakeChart(rows: List<AssetRow>, currency: String) {
-    val slices = allocationSlices(rows, currency)
+private fun AllocationCakeChart(
+    rows: List<AssetRow>,
+    currency: String,
+    latestTomanAllocation: Map<String, BigDecimal>?,
+) {
+    val liveSlices = allocationSlices(rows, currency)
+    val storedIrtSlices = latestTomanAllocation.orEmpty()
+        .map { (assetType, value) -> AllocationSlice(assetType, value) }
+        .filter { it.value.signum() > 0 }
+        .sortedByDescending { it.value }
+    val hasMissingIrtValues = currency == PortfolioCodes.IRT && rows.any { it.tomanValue == null }
+    // The headline uses the last committed snapshot, so keep allocation readable
+    // from that same IRT snapshot when live conversion values are incomplete.
+    val slices = if (hasMissingIrtValues && storedIrtSlices.isNotEmpty()) {
+        storedIrtSlices
+    } else {
+        liveSlices
+    }
     val total = slices.fold(BigDecimal.ZERO) { sum, slice -> sum.add(slice.value) }
     val colors = LocalFolioSemanticColors.current.allocationSeries
     val trackColor = MaterialTheme.colorScheme.surface
 
-    Text(stringResource(R.string.asset_allocation_by_class), fontWeight = FontWeight.Bold)
+    Text(
+        text = stringResource(R.string.asset_allocation_by_class),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+    )
     Tiny(stringResource(R.string.entire_portfolio))
     Spacer(Modifier.height(FolioSpacing.medium))
     if (slices.isEmpty() || (total.signum() == 0)) {
@@ -1086,7 +1113,7 @@ private fun PortfolioValue(
             text = stringResource(R.string.total_portfolio_value),
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
