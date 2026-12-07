@@ -13,10 +13,10 @@
     <string name="transaction">Transaction</string>
     <string name="back">Back</string>
     <string name="asset_allocation_by_class">Allocation by asset class</string>
-    <string name="total_portfolio_value">Total portfolio value</string>
+    <string name="total_portfolio_value">Total Portfolio Net Worth</string>
     <string name="portfolio_value_history">Portfolio value history</string>
     <string name="sync_prices">Sync prices</string>
-    <string name="portfolio_trajectory">Portfolio trajectory</string>
+    <string name="portfolio_trajectory">Portfolio Trajectory</string>
     <string name="portfolio_performance_hint">Volatility &amp; performance</string>
     <string name="chart_low">Low</string>
     <string name="chart_peak">Peak</string>
@@ -33,6 +33,11 @@
     <string name="chart_1_month">1M</string>
     <string name="chart_all_time">All</string>
 
+    <plurals name="dashboard_asset_count_badge">
+        <item quantity="one">%1$d Asset</item>
+        <item quantity="other">%1$d Assets</item>
+    </plurals>
+    <string name="dashboard_portfolio_change_badge">%1$s (%2$s)</string>
     <string name="active_assets">Active assets</string>
     <string name="entire_portfolio">Across your portfolio</string>
     <string name="last_updated">Last updated</string>

@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
@@ -133,7 +134,6 @@ private val dateFormat = DateTimeFormatter
     .ofPattern("yyyy-MM-dd HH:mm")
     .withLocale(Locale.US)
     .withZone(ZoneId.systemDefault())
-private val relativeLastUpdatedWindow = Duration.ofDays(3)
 
 /** Keeps Latin financial notation in its natural order inside RTL Persian text. */
 private fun ltrValue(value: String) = isolateFinancialText(value)
@@ -148,33 +148,6 @@ private fun formattedNumber(value: BigDecimal, suffix: String, places: Int, mini
     value?.let {
         ltrValue(formattedNumber(it, suffix, places, minimumPlaces))
     } ?: stringResource(R.string.unavailable)
-
-@Composable
-private fun lastUpdatedText(updatedAt: Instant?, calculatedAt: Instant): String {
-    if (updatedAt == null) return stringResource(R.string.empty_value)
-
-    val elapsed = Duration.between(updatedAt, calculatedAt).coerceAtLeast(Duration.ZERO)
-
-    return when {
-        elapsed >= relativeLastUpdatedWindow -> dateFormat.format(updatedAt)
-        elapsed < Duration.ofMinutes(1) -> stringResource(R.string.last_updated_just_now)
-        elapsed < Duration.ofHours(1) -> pluralStringResource(
-            R.plurals.last_updated_minutes_ago,
-            elapsed.toMinutes().toInt(),
-            elapsed.toMinutes().toInt(),
-        )
-        elapsed < Duration.ofDays(1) -> pluralStringResource(
-            R.plurals.last_updated_hours_ago,
-            elapsed.toHours().toInt(),
-            elapsed.toHours().toInt(),
-        )
-        else -> pluralStringResource(
-            R.plurals.last_updated_days_ago,
-            elapsed.toDays().toInt(),
-            elapsed.toDays().toInt(),
-        )
-    }
-}
 
 /** Truncates holdings without hiding their first meaningful fractional digit. */
 @Composable private fun detailQuantity(value: BigDecimal): String {
@@ -873,7 +846,6 @@ private fun Dashboard(
     val isRefreshing by vm.isRefreshing.collectAsStateWithLifecycle()
     val dash by vm.dashboard.collectAsStateWithLifecycle()
     val history by vm.portfolioHistory.collectAsStateWithLifecycle()
-    val dashboardLoadedAt = remember(dash) { Instant.now() }
     var displayCurrency by rememberSaveable { mutableStateOf(PortfolioCodes.IRT) }
 
     Page(
@@ -926,7 +898,7 @@ private fun Dashboard(
                     ),
                 )
                 Column(Modifier.padding(FolioSpacing.large)) {
-                    PortfolioValue(dash, displayCurrency, dashboardLoadedAt) {
+                    PortfolioValue(dash, history, displayCurrency) {
                         displayCurrency = it
                     }
                 }
@@ -1098,40 +1070,27 @@ private fun AllocationCakeChart(rows: List<AssetRow>, currency: String) {
 @Composable
 private fun PortfolioValue(
     dash: DashboardData,
+    history: List<PortfolioHistoryPoint>,
     currency: String,
-    dashboardLoadedAt: Instant,
     onCurrencyChange: (String) -> Unit,
 ) = Column {
+    val changeBadge = remember(history, currency) {
+        calculatePortfolioChange(history, currency)
+    }
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.total_portfolio_value),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    color = if (dash.updatedAt != null) MaterialTheme.colorScheme.secondary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    shape = FolioShapeTokens.pill,
-                ) { Spacer(Modifier.size(6.dp)) }
-                Text(
-                    lastUpdatedText(dash.updatedAt, dashboardLoadedAt),
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        Text(
+            text = stringResource(R.string.total_portfolio_value),
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         CurrencySelector(currency, onCurrencyChange)
     }
 
@@ -1155,24 +1114,58 @@ private fun PortfolioValue(
     )
 
     Spacer(Modifier.height(FolioSpacing.large))
-    Surface(color = MaterialTheme.colorScheme.surface, shape = FolioShapeTokens.medium) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = FolioSpacing.medium, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Tiny(stringResource(R.string.active_assets))
-                Text(dash.rows.size.toString(), fontWeight = FontWeight.Bold)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Pill(
+            text = isolateFinancialText(
+                pluralStringResource(
+                    R.plurals.dashboard_asset_count_badge,
+                    dash.rows.size,
+                    dash.rows.size,
+                ),
+            ),
+        )
+        changeBadge?.let { change ->
+            val semanticColors = LocalFolioSemanticColors.current
+            val changeColor = when (change.amount.signum()) {
+                -1 -> semanticColors.loss
+                1 -> semanticColors.gain
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
-            Column(Modifier.weight(1f)) {
-                Tiny(stringResource(R.string.last_updated))
-                Text(
-                    lastUpdatedText(dash.updatedAt, dashboardLoadedAt),
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            val changeContainer = when (change.amount.signum()) {
+                -1 -> semanticColors.lossContainer
+                1 -> semanticColors.gainContainer
+                else -> MaterialTheme.colorScheme.surface
+            }
+            Surface(color = changeContainer, shape = FolioShapeTokens.pill) {
+                Row(
+                    modifier = Modifier.padding(
+                        horizontal = FolioSpacing.small,
+                        vertical = FolioSpacing.extraSmall,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = when (change.amount.signum()) {
+                            -1 -> "↘"
+                            1 -> "↗"
+                            else -> "→"
+                        },
+                        color = changeColor,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = portfolioChangeBadgeText(change, currency),
+                        color = changeColor,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }
@@ -1190,24 +1183,89 @@ private fun PortfolioValue(
     }
 }
 
+private data class PortfolioChange(
+    val amount: BigDecimal,
+    val percentage: BigDecimal,
+)
+
+private fun calculatePortfolioChange(
+    history: List<PortfolioHistoryPoint>,
+    currency: String,
+): PortfolioChange? {
+    val latest = history.lastOrNull() ?: return null
+    val previous = history.dropLast(1).lastOrNull { point ->
+        val value = if (currency == PortfolioCodes.USD) point.usdValue else point.tomanValue
+        value.signum() > 0
+    } ?: return null
+    val previousValue = if (currency == PortfolioCodes.USD) previous.usdValue else previous.tomanValue
+    val latestValue = if (currency == PortfolioCodes.USD) latest.usdValue else latest.tomanValue
+    val amount = latestValue.subtract(previousValue)
+    val percentage = amount.multiply(BigDecimal("100")).divide(previousValue, 1, RoundingMode.HALF_UP)
+    return PortfolioChange(amount, percentage)
+}
+
+@Composable
+private fun portfolioChangeBadgeText(change: PortfolioChange, currency: String): String {
+    val amount = if (currency == PortfolioCodes.USD) {
+        compactUsd(change.amount.abs())
+    } else {
+        compact(change.amount.abs())
+    }
+    val amountSign = when (change.amount.signum()) {
+        -1 -> "-"
+        1 -> "+"
+        else -> ""
+    }
+    val signedAmount = amountSign + amount
+    val percentageSign = when (change.percentage.signum()) {
+        -1 -> "-"
+        1 -> "+"
+        else -> ""
+    }
+    val percentage = percentageSign + formattedNumber(change.percentage.abs(), "", 1, 1) + "%"
+    return isolateFinancialText(
+        stringResource(R.string.dashboard_portfolio_change_badge, signedAmount, percentage),
+    )
+}
+
 @Composable
 private fun CurrencySelector(currency: String, onCurrencyChange: (String) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = FolioShapeTokens.pill) {
-        Row(Modifier.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = FolioShapeTokens.pill,
+        border = BorderStroke(1.dp, LocalFolioSemanticColors.current.border),
+    ) {
+        Row(
+            Modifier.padding(2.dp).semantics { selectableGroup() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             listOf(PortfolioCodes.USD, PortfolioCodes.IRT).forEach { item ->
                 val selected = item == currency
-                Surface(
-                    onClick = { onCurrencyChange(item) },
-                    shape = FolioShapeTokens.pill,
-                    color = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = FolioMinimumTouchTarget)
+                        .selectable(
+                            selected = selected,
+                            onClick = { onCurrencyChange(item) },
+                            role = Role.RadioButton,
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = isolateFinancialText(item),
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
+                    Surface(
+                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        shape = FolioShapeTokens.pill,
+                    ) {
+                        Text(
+                            text = isolateFinancialText(item),
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            modifier = Modifier.padding(
+                                horizontal = FolioSpacing.small,
+                                vertical = FolioSpacing.extraSmall,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -1322,14 +1380,31 @@ private enum class HistoryRange(val duration: Duration?) { DAY(Duration.ofDays(1
     if (currency == PortfolioCodes.USD) wholeUsd(value) else compact(value)
 @Composable
 private fun HistoryRangeSelector(selected: HistoryRange, onSelected: (HistoryRange) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, shape = FolioShapeTokens.medium) {
-        Row(Modifier.padding(3.dp)) {
-            HistoryRange.entries.forEach { item ->
-                val selectedItem = item == selected
+    Row(
+        modifier = Modifier.semantics { selectableGroup() },
+        horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HistoryRange.entries.forEach { item ->
+            val selectedItem = item == selected
+            Box(
+                modifier = Modifier
+                    .heightIn(min = FolioMinimumTouchTarget)
+                    .selectable(
+                        selected = selectedItem,
+                        onClick = { onSelected(item) },
+                        role = Role.RadioButton,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
                 Surface(
-                    onClick = { onSelected(item) },
-                    color = if (selectedItem) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-                    shape = FolioShapeTokens.small,
+                    color = if (selectedItem) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    border = if (selectedItem) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                    } else {
+                        null
+                    },
+                    shape = FolioShapeTokens.pill,
                 ) {
                     Text(
                         text = stringResource(
@@ -1343,7 +1418,7 @@ private fun HistoryRangeSelector(selected: HistoryRange, onSelected: (HistoryRan
                         color = if (selectedItem) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (selectedItem) FontWeight.SemiBold else FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = FolioSpacing.small, vertical = FolioSpacing.extraSmall),
                     )
                 }
             }
@@ -1365,13 +1440,14 @@ private fun PortfolioHistoryChart(history: List<PortfolioHistoryPoint>, currency
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(
                 stringResource(R.string.portfolio_trajectory),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Tiny(stringResource(R.string.portfolio_performance_hint))
         }
         HistoryRangeSelector(range) { range = it }
     }
@@ -1811,21 +1887,7 @@ private fun AssetTypeHistoryChart(history: List<AssetTypeHistoryPoint>) {
     }
     Text(stringResource(R.string.asset_type_percentage_history), fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(8.dp))
-    FolioChoiceChips(
-        options = HistoryRange.entries,
-        selected = range,
-        onSelected = { range = it },
-        optionLabel = { item ->
-            stringResource(
-                when (item) {
-                    HistoryRange.DAY -> R.string.chart_1_day
-                    HistoryRange.WEEK -> R.string.chart_1_week
-                    HistoryRange.MONTH -> R.string.chart_1_month
-                    HistoryRange.ALL -> R.string.chart_all_time
-                },
-            )
-        },
-    )
+    HistoryRangeSelector(range) { range = it }
     Spacer(Modifier.height(12.dp))
     if (points.size < 2) {
         Tiny(stringResource(R.string.asset_type_history_empty))

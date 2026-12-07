@@ -13,7 +13,7 @@
     <string name="transaction">تراکنش</string>
     <string name="back">بازگشت</string>
     <string name="asset_allocation_by_class">تخصیص بر اساس کلاس دارایی</string>
-    <string name="total_portfolio_value">ارزش کل پرتفوی</string>
+    <string name="total_portfolio_value">ارزش خالص کل پرتفوی</string>
     <string name="portfolio_value_history">تاریخچه ارزش پرتفوی</string>
     <string name="sync_prices">همگام‌سازی قیمت‌ها</string>
     <string name="portfolio_trajectory">روند پرتفوی</string>
@@ -33,6 +33,11 @@
     <string name="chart_1_month">۱ ماه</string>
     <string name="chart_all_time">همه</string>
 
+    <plurals name="dashboard_asset_count_badge">
+        <item quantity="one">%1$d دارایی</item>
+        <item quantity="other">%1$d دارایی</item>
+    </plurals>
+    <string name="dashboard_portfolio_change_badge">%1$s (%2$s)</string>
     <string name="active_assets">دارایی فعال</string>
     <string name="entire_portfolio">در تمام پرتفوی</string>
     <string name="last_updated">آخرین بروزرسانی</string>
