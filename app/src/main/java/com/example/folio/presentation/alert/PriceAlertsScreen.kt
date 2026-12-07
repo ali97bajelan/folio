@@ -172,7 +172,7 @@ fun PriceAlertsScreen(
         when (state.notice) {
             PriceAlertNotice.SAVED -> FolioStateMessage(
                 message = androidx.compose.ui.res.stringResource(R.string.price_alert_saved),
-                kind = FolioMessageKind.Info,
+                kind = FolioMessageKind.Success,
             )
             PriceAlertNotice.SOURCE_CHANGED -> FolioStateMessage(
                 title = androidx.compose.ui.res.stringResource(R.string.price_alert_source_changed),
@@ -185,7 +185,7 @@ fun PriceAlertsScreen(
             )
             PriceAlertNotice.DELETED -> FolioStateMessage(
                 message = androidx.compose.ui.res.stringResource(R.string.price_alert_deleted),
-                kind = FolioMessageKind.Info,
+                kind = FolioMessageKind.Success,
             )
             PriceAlertNotice.EXISTING -> FolioStateMessage(
                 title = androidx.compose.ui.res.stringResource(R.string.price_alert_duplicate_title),

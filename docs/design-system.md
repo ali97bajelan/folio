@@ -150,7 +150,7 @@ The shared component implementations are in [FolioComponents.kt](../app/src/main
 | `FolioChoiceChips` | FilterChip group with a label, custom `optionLabel`, centered wrapping, or `equalWidth` row layout. Keep it for action suggestions and chip-style collections; it is not the default for persistent mutually exclusive choices. | Supports optional selected highlighting and the shared minimum height. Used for nonpersistent percentage suggestions in [PriceAlertEditor.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertEditor.kt); use `FolioSegmentedSelector` when the choice represents a saved option. |
 | `FolioSelector` | Single selection from a dropdown. Supports a composable option label and optional `labelAbove`. | Read-only exposed dropdown field; options have a 48dp minimum height. Used for alert targets and asset form choices. |
 | `FolioDialog` | Confirm/dismiss dialog with required title, message, button labels, and callbacks. Set `destructive` for destructive confirmation; `supportingError` and `working` are optional. | Working state shows progress and disables the buttons. Used to confirm alert deletion; the error and working variants are supported by the component but are not set in that production call. |
-| `FolioStateMessage` | Inline loading, error, empty, or informational feedback; optional title and action label/callback. | `FolioMessageKind.Loading` adds progress; all messages are polite live regions. Used in alert, market search, and widget configuration states. |
+| `FolioStateMessage` | Inline loading, error, empty, informational, or success feedback; optional title and action label/callback. | `FolioMessageKind.Loading` adds progress; `Success` uses `MaterialTheme.colorScheme.secondary` for message text; all messages are polite live regions. Alert saved/deleted notices use `Success`; search and widget prompts use `Info`. |
 
 ### When to use Material directly
 
@@ -192,7 +192,7 @@ Use `FolioDialog` for confirmation and short, blocking decisions. Provide explic
 
 There is no shared Folio bottom-sheet component. `PortfolioApp` uses Material `ModalBottomSheet` for the add-location flow. If a new flow needs a sheet, use the Material component with the Folio theme and spacing tokens; a recurring sheet pattern should become a shared component.
 
-Use `FolioStateMessage` for inline loading, empty, error, and informational feedback. `PortfolioApp` also owns a `SnackbarHostState` for global asynchronous errors with a retry action. Keep field errors near their field, page feedback near page content, and global retry feedback in the snackbar host.
+Use `FolioStateMessage` for inline loading, empty, error, informational, and success feedback. Use `Success` after an operation completes, with explicit confirmation copy; it colors the message with `MaterialTheme.colorScheme.secondary`. `Info` remains for context or attention notices. `PortfolioApp` also owns a `SnackbarHostState` for global asynchronous errors with a retry action. Keep field errors near their field, page feedback near page content, and global retry feedback in the snackbar host.
 
 | State | Current Folio pattern |
 | --- | --- |
@@ -200,7 +200,7 @@ Use `FolioStateMessage` for inline loading, empty, error, and informational feed
 | Empty | `FolioStateMessage(kind = Empty)` with explanatory text and, where useful, a next action |
 | Error | `FolioStateMessage(kind = Error)` or field `supportingText`; use a retry action when retry is available |
 | Disabled | `enabled` on shared controls; explain missing prerequisites next to the action or field |
-| Success | No dedicated `Success` message kind exists. Saved alert notices currently use `FolioMessageKind.Info`. Keep that behavior consistent unless a success role is agreed and added to the shared component |
+| Success | `FolioStateMessage(kind = Success)` uses `MaterialTheme.colorScheme.secondary` for message text. Use explicit confirmation copy; [PriceAlertsScreen.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertsScreen.kt) applies it to saved and deleted alerts. |
 
 ## Content and financial data
 
@@ -342,7 +342,7 @@ These notes distinguish established conventions, observed exceptions, and unreso
 - **Observed direct Material card and local dimensions:** [WidgetManagementScreen.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetManagementScreen.kt) uses native Cards with `surfaceContainerLow` and values such as 20dp and 12dp padding; the general shared card remains `FolioCard` with `surfaceVariant`. [AddAssetMarketLookupField.kt](../app/src/main/java/com/example/folio/presentation/components/AddAssetMarketLookupField.kt) has its own 64dp result row and 96dp ticker width; the portfolio chart in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) uses chart-specific diameter and stroke sizes. These are existing local layouts, not entries in the shared spacing scale.
 - **Observed widget preview exception:** the static market picker preview has inline dimensions and tint in XML. Live Glance UI uses `FolioWidgetTokens`; static preview resource values still require separate review.
 - **Established financial formatting default:** use `financialNumberFormat`, `formatFinancialNumber`, or `financialPercentFormat` from [FinancialFormatters.kt](../app/src/main/java/com/example/folio/util/FinancialFormatters.kt) with the active app/widget locale. Shared behavior is Latin digits and `HALF_UP` rounding by default; each domain must still choose meaningful precision, grouping, units, and sign behavior. Existing truncation, provider precision, percent-point values, and formula notation are intentional domain policies documented above.
-- **Open — success feedback role:** `FolioMessageKind` has Loading, Error, Empty, and Info; saved notices use Info. There is no dedicated success color/message contract.
+- **Established success feedback default:** `FolioMessageKind.Success` in [FolioComponents.kt](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt) uses `MaterialTheme.colorScheme.secondary` for message text. Apply it to completed operations with explicit confirmation copy; keep `Info` for context and attention notices. Saved and deleted alert notices in [PriceAlertsScreen.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertsScreen.kt) are the production reference.
 - **Open — wide-screen and insets behavior:** phone navigation, page scrolling, and form IME padding are implemented, but the app has no shared tablet/foldable navigation, custom inset, or window-size breakpoint policy.
 - **Open — motion and sheets:** `FolioMotion` is not consumed by production screens, and the add-location sheet is a one-off Material `ModalBottomSheet`. Timing and reusable sheet behavior have not been established.
 

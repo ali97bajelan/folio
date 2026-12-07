@@ -658,6 +658,7 @@ enum class FolioMessageKind {
     Error,
     Empty,
     Info,
+    Success,
 }
 
 @Composable
@@ -675,6 +676,7 @@ fun FolioStateMessage(
         FolioMessageKind.Loading -> MaterialTheme.colorScheme.primary
         FolioMessageKind.Info -> semanticColors.warning
         FolioMessageKind.Empty -> MaterialTheme.colorScheme.onSurfaceVariant
+        FolioMessageKind.Success -> MaterialTheme.colorScheme.secondary
     }
     Column(
         modifier.semantics { liveRegion = LiveRegionMode.Polite },
