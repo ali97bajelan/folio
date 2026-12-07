@@ -437,8 +437,8 @@ fun <T> FolioChoiceChips(
 /**
  * Single-choice control for persistent, mutually exclusive options.
  *
- * Full-width groups distribute options by [optionWeight]; set [expandToWidth] to false
- * for compact inline groups such as currency and chart-range controls.
+ * Full-width groups use primary fill on a surface-variant track. Compact inline groups
+ * use a 32dp-minimum selected tile and keep the same 48dp touch target.
  */
 @Composable
 fun <T> FolioSegmentedSelector(
@@ -463,21 +463,34 @@ fun <T> FolioSegmentedSelector(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(
-            modifier = (if (expandToWidth) Modifier.fillMaxWidth() else Modifier)
+        val trackModifier = if (expandToWidth) {
+            Modifier
+                .fillMaxWidth()
                 .clip(FolioShapeTokens.pill)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .semantics { selectableGroup() }
-                .padding(FolioSpacing.segmentedGroupInset),
-            horizontalArrangement = Arrangement.spacedBy(FolioSpacing.segmentedItemGap),
+                .padding(FolioSpacing.segmentedGroupInset)
+        } else {
+            Modifier.semantics { selectableGroup() }
+        }
+        Row(
+            modifier = trackModifier,
+            horizontalArrangement = Arrangement.spacedBy(
+                if (expandToWidth) FolioSpacing.segmentedItemGap else FolioSpacing.extraSmall,
+            ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             options.forEach { option ->
                 val isSelected = option == selected
-                val contentColor = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                val contentColor = when {
+                    !isSelected -> MaterialTheme.colorScheme.onSurfaceVariant
+                    expandToWidth -> MaterialTheme.colorScheme.onPrimary
+                    else -> MaterialTheme.colorScheme.onPrimaryContainer
+                }
+                val containerColor = when {
+                    !isSelected -> Color.Transparent
+                    expandToWidth -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.primaryContainer
                 }
                 val segmentModifier = Modifier
                     .then(if (expandToWidth) Modifier.weight(optionWeight(option)) else Modifier)
@@ -487,30 +500,44 @@ fun <T> FolioSegmentedSelector(
                         onClick = { onSelected(option) },
                         role = Role.RadioButton,
                     )
-                Surface(
+                Box(
                     modifier = segmentModifier,
-                    shape = FolioShapeTokens.pill,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = contentColor,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = (if (expandToWidth) Modifier.fillMaxWidth() else Modifier)
-                            .heightIn(min = FolioMinimumTouchTarget),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (optionContent != null) {
-                            optionContent(option, isSelected, contentColor)
+                    Surface(
+                        modifier = if (expandToWidth) {
+                            Modifier.fillMaxWidth().heightIn(min = FolioMinimumTouchTarget)
                         } else {
-                            Text(
-                                text = optionLabel(option),
-                                modifier = Modifier.padding(horizontal = FolioSpacing.segmentedLabelInset),
-                                color = contentColor,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                            )
+                            Modifier.heightIn(min = FolioControlSize.segmentedVisualHeight)
+                        },
+                        shape = if (expandToWidth) FolioShapeTokens.pill else FolioShapeTokens.small,
+                        color = containerColor,
+                        contentColor = contentColor,
+                    ) {
+                        Box(
+                            modifier = if (expandToWidth) Modifier.fillMaxWidth().heightIn(min = FolioMinimumTouchTarget) else Modifier,
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (optionContent != null) {
+                                optionContent(option, isSelected, contentColor)
+                            } else {
+                                Text(
+                                    text = optionLabel(option),
+                                    modifier = Modifier.padding(
+                                        horizontal = if (expandToWidth) {
+                                            FolioSpacing.segmentedLabelInset
+                                        } else {
+                                            FolioSpacing.small
+                                        },
+                                    ),
+                                    color = contentColor,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
                         }
                     }
                 }

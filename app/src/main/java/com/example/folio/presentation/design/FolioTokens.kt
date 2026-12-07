@@ -133,6 +133,10 @@ object FolioSpacing {
     val all = listOf(extraSmall, small, medium, large, extraLarge, extraExtraLarge)
 }
 
+object FolioControlSize {
+    val segmentedVisualHeight = 32.dp
+}
+
 object FolioWidgetTokens {
     object Spacing {
         val contentHorizontal = FolioSpacing.small
