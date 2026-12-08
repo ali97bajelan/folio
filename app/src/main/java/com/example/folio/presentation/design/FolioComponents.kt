@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -72,6 +73,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import com.example.folio.util.toEnglishDigits
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.res.stringResource
+import com.example.folio.R
+import com.example.folio.presentation.AppTheme
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,12 +89,18 @@ fun FolioPage(
     actions: (@Composable () -> Unit)? = null,
     contentTopSpacing: Dp = FolioSpacing.extraLarge,
     footer: (@Composable () -> Unit)? = null,
+    /** Maximum page width, including the page gutters and fixed footer. */
+    contentMaxWidth: Dp = FolioWindowTokens.Content.standardMaxWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Column(
             Modifier
                 .weight(1f)
+                .widthIn(max = contentMaxWidth)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = FolioSpacing.large, vertical = FolioSpacing.large),
@@ -125,7 +136,20 @@ fun FolioPage(
             Spacer(Modifier.height(contentTopSpacing))
             content()
         }
-        footer?.invoke()
+        footer?.let { footerContent ->
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = contentMaxWidth)
+                        .fillMaxWidth(),
+                ) {
+                    footerContent()
+                }
+            }
+        }
     }
 }
 
@@ -703,6 +727,85 @@ fun FolioStateMessage(
         Text(message, color = messageColor, style = MaterialTheme.typography.bodyMedium)
         if (actionLabel != null && onAction != null) {
             FolioSecondaryButton(actionLabel, onAction)
+        }
+    }
+}
+
+@Preview(name = "Form width light", showBackground = true, widthDp = 1024, heightDp = 768)
+@Composable
+private fun FolioPageFormWidthLightPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.LIGHT)
+}
+
+@Preview(name = "Form width dark", showBackground = true, widthDp = 1024, heightDp = 768)
+@Composable
+private fun FolioPageFormWidthDarkPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.DARK)
+}
+
+@Preview(name = "Form width Persian", showBackground = true, widthDp = 1024, heightDp = 768, locale = "fa")
+@Composable
+private fun FolioPageFormWidthPersianPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.LIGHT)
+}
+
+@Preview(name = "Form width compact Persian", showBackground = true, widthDp = 360, heightDp = 800, locale = "fa")
+@Composable
+private fun FolioPageFormWidthCompactPersianPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.LIGHT)
+}
+
+@Composable
+private fun FolioPageFormWidthPreview(theme: AppTheme) {
+    FolioTheme(theme = theme) {
+        FolioPage(
+            title = stringResource(R.string.add_transaction_title),
+            contentTopSpacing = FolioSpacing.small,
+            contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
+            actions = {
+                FolioSecondaryButton(
+                    text = stringResource(R.string.price_alert_asset_action),
+                    onClick = {},
+                )
+                FolioPrimaryButton(
+                    text = stringResource(R.string.add_transaction_title),
+                    onClick = {},
+                )
+            },
+            footer = {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    FolioButtonRow(
+                        modifier = Modifier.padding(
+                            horizontal = FolioSpacing.large,
+                            vertical = FolioSpacing.medium,
+                        ),
+                    ) {
+                        FolioSecondaryButton(
+                            text = stringResource(R.string.cancel),
+                            onClick = {},
+                            modifier = Modifier.weight(1f),
+                        )
+                        FolioPrimaryButton(
+                            text = stringResource(R.string.price_alert_save),
+                            onClick = {},
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            },
+        ) {
+            FolioCard(modifier = Modifier.fillMaxWidth()) {
+                FolioField(
+                    value = "",
+                    onValueChange = {},
+                    label = stringResource(R.string.name),
+                )
+                FolioField(
+                    value = "",
+                    onValueChange = {},
+                    label = stringResource(R.string.notes),
+                )
+            }
         }
     }
 }

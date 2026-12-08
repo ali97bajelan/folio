@@ -55,6 +55,7 @@ import com.example.folio.presentation.design.FolioSecondaryButton
 import com.example.folio.presentation.design.FolioSegmentedSelector
 import com.example.folio.presentation.design.FolioShapeTokens
 import com.example.folio.presentation.design.FolioSpacing
+import com.example.folio.presentation.design.FolioWindowTokens
 import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioMessageKind
 import com.example.folio.presentation.design.FolioSelector
@@ -142,6 +143,7 @@ fun PriceAlertEditor(
         title = title,
         showHeading = false,
         contentTopSpacing = FolioSpacing.small,
+        contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
         footer = {
             if (editor != null && !state.targetsLoading) {
                 Surface(color = MaterialTheme.colorScheme.surface) {

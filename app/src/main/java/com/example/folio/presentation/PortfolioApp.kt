@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,8 +68,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.input.pointer.pointerInput
@@ -118,6 +123,9 @@ import com.example.folio.presentation.widget.WidgetManagementScreen
 import com.example.folio.presentation.widget.WidgetUpdateCoordinator
 import com.example.folio.presentation.widget.resolveMarketWatchAlertRoute
 import com.example.folio.presentation.widget.resolveWidgetKind
+import com.example.folio.presentation.window.FolioNavigationPresentation
+import com.example.folio.presentation.window.FolioWindowLayoutPolicy
+import com.example.folio.presentation.window.rememberFolioWindowLayoutInput
 import com.example.folio.util.formatFinancialNumber
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -243,10 +251,25 @@ private fun isPriceAlertEditorRoute(route: String): Boolean =
         "price-alert/set-again/{id}",
     )
 
-private val FOLIO_TOP_LEVEL_ROUTES = setOf("dashboard", "assets", "transactions", "settings")
+private data class FolioNavigationDestination(
+    val route: String,
+    val labelResource: Int,
+    val icon: ImageVector,
+)
+
+private val FOLIO_NAVIGATION_DESTINATIONS = listOf(
+    FolioNavigationDestination("dashboard", R.string.nav_dashboard, FolioIcons.Dashboard),
+    FolioNavigationDestination("assets", R.string.nav_assets, FolioIcons.AccountBalanceWallet),
+    FolioNavigationDestination("transactions", R.string.nav_transactions, FolioIcons.ReceiptLong),
+    FolioNavigationDestination("settings", R.string.nav_more, Icons.Outlined.Settings),
+)
+private val FOLIO_TOP_LEVEL_ROUTES = FOLIO_NAVIGATION_DESTINATIONS.map { it.route }.toSet()
 
 internal fun isFolioTopLevelRoute(route: String): Boolean =
     route in FOLIO_TOP_LEVEL_ROUTES
+
+internal fun selectedFolioNavigationRoute(currentRoute: String): String? =
+    currentRoute.takeIf(::isFolioTopLevelRoute)
 
 private sealed interface PriceAlertDestination {
     val route: String
@@ -432,9 +455,23 @@ fun PortfolioApp(
     }
 
     FolioTheme(theme = theme) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(snackbarHost) },
+        val windowLayout = FolioWindowLayoutPolicy.resolve(
+            input = rememberFolioWindowLayoutInput(),
+            isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl,
+        )
+        FolioNavigationSuite(
+            currentRoute = currentRoute,
+            presentation = windowLayout.navigationPresentation,
+            onNavigate = { route ->
+                navigationController.navigate(route) {
+                    popUpTo("dashboard")
+                    launchSingleTop = true
+                }
+            },
+        ) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                snackbarHost = { SnackbarHost(snackbarHost) },
             topBar = {
                 if (isTopLevelRoute) {
                     FolioBrandTopBar(
@@ -479,19 +516,6 @@ fun PortfolioApp(
                                         )
                                     }
                                 }
-                            }
-                        },
-                    )
-                }
-            },
-            bottomBar = {
-                if (isTopLevelRoute) {
-                    AppNavigationBar(
-                        currentRoute = currentRoute,
-                        onNavigate = { route ->
-                            navigationController.navigate(route) {
-                                popUpTo("dashboard")
-                                launchSingleTop = true
                             }
                         },
                     )
@@ -739,6 +763,7 @@ fun PortfolioApp(
                 }
             }
         }
+        }
     }
 }
 
@@ -784,34 +809,50 @@ private fun openPriceAlertNotificationSettings(context: Context) {
 }
 
 @Composable
-private fun AppNavigationBar(currentRoute: String, onNavigate: (String) -> Unit) {
-    val destinations = listOf(
-        Triple("dashboard", stringResource(R.string.nav_dashboard), FolioIcons.Dashboard),
-        Triple("assets", stringResource(R.string.nav_assets), FolioIcons.AccountBalanceWallet),
-        Triple("transactions", stringResource(R.string.nav_transactions), FolioIcons.ReceiptLong),
-        Triple("settings", stringResource(R.string.nav_more), Icons.Outlined.Settings),
-    )
-
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.background,
-        tonalElevation = FolioElevation.level1,
-    ) {
-        destinations.forEach { (route, label, icon) ->
-            NavigationBarItem(
-                selected = currentRoute == route,
-                onClick = { onNavigate(route) },
-                icon = { Icon(icon, contentDescription = label) },
-                label = { Text(label) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.tertiary,
-                    selectedTextColor = MaterialTheme.colorScheme.tertiary,
-                    indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-            )
-        }
+private fun FolioNavigationSuite(
+    currentRoute: String,
+    presentation: FolioNavigationPresentation,
+    onNavigate: (String) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val selectedRoute = selectedFolioNavigationRoute(currentRoute)
+    val selectedColor = MaterialTheme.colorScheme.tertiary
+    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val layoutType = when {
+        selectedRoute == null -> NavigationSuiteType.None
+        presentation == FolioNavigationPresentation.BOTTOM_BAR -> NavigationSuiteType.NavigationBar
+        else -> NavigationSuiteType.NavigationRail
     }
+
+    NavigationSuiteScaffold(
+        layoutType = layoutType,
+        navigationSuiteItems = {
+            if (selectedRoute != null) {
+                FOLIO_NAVIGATION_DESTINATIONS.forEach { destination ->
+                    val isSelected = selectedRoute == destination.route
+                    val itemColor = if (isSelected) selectedColor else unselectedColor
+                    item(
+                        selected = isSelected,
+                        onClick = { onNavigate(destination.route) },
+                        icon = {
+                            Icon(
+                                imageVector = destination.icon,
+                                contentDescription = null,
+                                tint = itemColor,
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = stringResource(destination.labelResource),
+                                color = itemColor,
+                            )
+                        },
+                    )
+                }
+            }
+        },
+        content = content,
+    )
 }
 @Composable
 private fun Page(
@@ -821,6 +862,7 @@ private fun Page(
     actionAlignment: Alignment.Horizontal = Alignment.End,
     action: (@Composable () -> Unit)? = null,
     showHeading: Boolean = true,
+    contentMaxWidth: Dp = FolioWindowTokens.Content.standardMaxWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) = FolioPage(
     title = title,
@@ -829,6 +871,7 @@ private fun Page(
     showHeading = showHeading,
     actionAlignment = actionAlignment,
     actions = action,
+    contentMaxWidth = contentMaxWidth,
     content = content,
 )
 
@@ -1710,7 +1753,9 @@ private fun Assets(
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
+                .widthIn(max = FolioWindowTokens.Content.standardMaxWidth)
                 .fillMaxSize()
+                .align(Alignment.TopCenter)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = FolioSpacing.large, vertical = FolioSpacing.medium)
                 .padding(bottom = 88.dp),
@@ -1799,14 +1844,21 @@ private fun Assets(
             PanelCard(Modifier.fillMaxWidth()) { AssetTypeHistoryChart(history) }
         }
 
-        ExtendedFloatingActionButton(
-            onClick = add,
+        Box(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = FolioSpacing.large, bottom = FolioSpacing.medium),
-            icon = { Icon(FolioIcons.AccountBalanceWallet, contentDescription = null) },
-            text = { Text(stringResource(R.string.add_asset)) },
-        )
+                .widthIn(max = FolioWindowTokens.Content.standardMaxWidth)
+                .fillMaxSize()
+                .align(Alignment.TopCenter),
+        ) {
+            ExtendedFloatingActionButton(
+                onClick = add,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = FolioSpacing.large, bottom = FolioSpacing.medium),
+                icon = { Icon(FolioIcons.AccountBalanceWallet, contentDescription = null) },
+                text = { Text(stringResource(R.string.add_asset)) },
+            )
+        }
     }
 }
 
@@ -1922,7 +1974,9 @@ private fun Transactions(vm: MainViewModel, add: () -> Unit, edit: (Long) -> Uni
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
+                .widthIn(max = FolioWindowTokens.Content.standardMaxWidth)
                 .fillMaxSize()
+                .align(Alignment.TopCenter)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = FolioSpacing.large, vertical = FolioSpacing.medium)
                 .padding(bottom = 88.dp),
@@ -1975,14 +2029,21 @@ private fun Transactions(vm: MainViewModel, add: () -> Unit, edit: (Long) -> Uni
             }
         }
 
-        ExtendedFloatingActionButton(
-            onClick = add,
+        Box(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = FolioSpacing.large, bottom = FolioSpacing.medium),
-            icon = { Icon(FolioIcons.ReceiptLong, contentDescription = null) },
-            text = { Text(stringResource(R.string.add_transaction)) },
-        )
+                .widthIn(max = FolioWindowTokens.Content.standardMaxWidth)
+                .fillMaxSize()
+                .align(Alignment.TopCenter),
+        ) {
+            ExtendedFloatingActionButton(
+                onClick = add,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = FolioSpacing.large, bottom = FolioSpacing.medium),
+                icon = { Icon(FolioIcons.ReceiptLong, contentDescription = null) },
+                text = { Text(stringResource(R.string.add_transaction)) },
+            )
+        }
     }
 }
 
@@ -2363,6 +2424,7 @@ private fun AssetForm(
         title = stringResource(R.string.edit_asset_title),
         showHeading = false,
         modifier = Modifier.imePadding(),
+        contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
     ) {
         FolioStateMessage(
             message = stringResource(R.string.loading),
@@ -2511,7 +2573,7 @@ private fun AssetForm(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 680.dp)
+                .widthIn(max = FolioWindowTokens.Content.formMaxWidth)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
@@ -3210,6 +3272,7 @@ private fun TransactionForm(
         title = stringResource(R.string.edit_transaction_title),
         showHeading = false,
         modifier = Modifier.imePadding(),
+        contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
     ) {
         FolioStateMessage(
             message = stringResource(R.string.loading),
@@ -3472,6 +3535,7 @@ private fun FormPage(
     title = title,
     showHeading = false,
     modifier = Modifier.imePadding(),
+    contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
 ) {
     PanelCard(Modifier.fillMaxWidth()) {
         content()
@@ -3557,39 +3621,86 @@ private fun <T> SingleChoiceRow(
 @Preview(name = "Shell compact light", showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun PortfolioShellCompactLightPreview() {
-    PortfolioShellCompactPreview(theme = AppTheme.LIGHT)
+    PortfolioShellPreview(AppTheme.LIGHT, FolioNavigationPresentation.BOTTOM_BAR)
 }
 
 @Preview(name = "Shell compact dark", showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun PortfolioShellCompactDarkPreview() {
-    PortfolioShellCompactPreview(theme = AppTheme.DARK)
+    PortfolioShellPreview(AppTheme.DARK, FolioNavigationPresentation.BOTTOM_BAR)
+}
+
+@Preview(name = "Shell wide rail light", showBackground = true, widthDp = 1024, heightDp = 768)
+@Composable
+private fun PortfolioShellWideLightPreview() {
+    PortfolioShellPreview(AppTheme.LIGHT, FolioNavigationPresentation.START_RAIL)
+}
+
+@Preview(name = "Shell wide rail dark", showBackground = true, widthDp = 1024, heightDp = 768)
+@Composable
+private fun PortfolioShellWideDarkPreview() {
+    PortfolioShellPreview(AppTheme.DARK, FolioNavigationPresentation.START_RAIL)
+}
+
+@Preview(name = "Shell child route", showBackground = true, widthDp = 1024, heightDp = 768)
+@Composable
+private fun PortfolioShellChildPreview() {
+    PortfolioShellPreview(
+        theme = AppTheme.LIGHT,
+        presentation = FolioNavigationPresentation.START_RAIL,
+        currentRoute = "asset/{id}",
+    )
 }
 
 @Composable
-private fun PortfolioShellCompactPreview(theme: AppTheme) {
+private fun PortfolioShellPreview(
+    theme: AppTheme,
+    presentation: FolioNavigationPresentation,
+    currentRoute: String = "dashboard",
+) {
     FolioTheme(theme = theme) {
-        Scaffold(
-            topBar = { FolioBrandTopBar(sectionTitle = stringResource(R.string.dashboard_title)) },
-            bottomBar = { AppNavigationBar(currentRoute = "dashboard", onNavigate = {}) },
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier.fillMaxSize().padding(paddingValues).padding(FolioSpacing.large),
-                verticalArrangement = Arrangement.spacedBy(FolioSpacing.medium),
-            ) {
-                Text(
-                    text = "Portfolio overview",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                FolioCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Current value and recent movement",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+        FolioNavigationSuite(
+            currentRoute = currentRoute,
+            presentation = presentation,
+            onNavigate = {},
+        ) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                topBar = {
+                    if (isFolioTopLevelRoute(currentRoute)) {
+                        FolioBrandTopBar(sectionTitle = stringResource(R.string.dashboard_title))
+                    } else {
+                        FolioTopBar(
+                            title = stringResource(R.string.asset_details),
+                            onBack = {},
+                            backDescription = stringResource(R.string.back),
+                        )
+                    }
+                },
+            ) { paddingValues ->
+                FolioPage(
+                    title = stringResource(R.string.dashboard_title),
+                    modifier = Modifier.padding(paddingValues),
+                    contentTopSpacing = FolioSpacing.medium,
+                    actions = {
+                        FolioSecondaryButton(
+                            text = stringResource(R.string.price_alert_asset_action),
+                            onClick = {},
+                        )
+                        FolioPrimaryButton(
+                            text = stringResource(R.string.add_transaction_title),
+                            onClick = {},
+                        )
+                    },
+                ) {
+                    FolioCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.assets_empty_copy),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
         }
     }
 }
-

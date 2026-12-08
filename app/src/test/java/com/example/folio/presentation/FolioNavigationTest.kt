@@ -1,21 +1,41 @@
 package com.example.folio.presentation
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FolioNavigationTest {
     @Test
-    fun onlyTopLevelDestinationsShowBottomNavigation() {
-        assertTrue(isFolioTopLevelRoute("dashboard"))
-        assertTrue(isFolioTopLevelRoute("assets"))
-        assertTrue(isFolioTopLevelRoute("transactions"))
-        assertTrue(isFolioTopLevelRoute("settings"))
+    fun onlyTopLevelDestinationsShowPrimaryNavigation() {
+        val topLevelRoutes = listOf("dashboard", "assets", "transactions", "settings")
+        topLevelRoutes.forEach { route ->
+            assertTrue(isFolioTopLevelRoute(route))
+            assertEquals(route, selectedFolioNavigationRoute(route))
+        }
 
-        assertFalse(isFolioTopLevelRoute("tags"))
-        assertFalse(isFolioTopLevelRoute("locations"))
-        assertFalse(isFolioTopLevelRoute("asset/{id}"))
-        assertFalse(isFolioTopLevelRoute("asset/edit/{id}"))
-        assertFalse(isFolioTopLevelRoute("transaction/new?asset={asset}"))
+        val childRoutes = listOf(
+            "tags",
+            "locations",
+            "appearance-language",
+            "widgets",
+            "loan-calculator",
+            "price-alerts",
+            "price-alert/new?target={target}",
+            "price-alert/edit/{id}",
+            "price-alert/set-again/{id}",
+            "price-alert/detail/{id}",
+            "asset/new",
+            "asset/{id}",
+            "asset/edit/{id}",
+            "price/{id}",
+            "transaction/new?asset={asset}",
+            "transaction/edit/{id}",
+        )
+        childRoutes.forEach { route ->
+            assertFalse(isFolioTopLevelRoute(route))
+            assertNull(selectedFolioNavigationRoute(route))
+        }
     }
 }

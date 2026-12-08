@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -76,6 +78,7 @@ import com.example.folio.presentation.design.FolioSecondaryButton
 import com.example.folio.presentation.design.FolioSelector
 import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioSpacing
+import com.example.folio.presentation.design.FolioWindowTokens
 import com.example.folio.presentation.design.FolioShapeTokens
 import com.example.folio.presentation.design.isolateFinancialText
 import kotlin.math.roundToInt
@@ -141,7 +144,10 @@ internal fun WidgetConfigurationScreen(
             !editingFormula && !addingAsset
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .widthIn(max = FolioWindowTokens.Content.formMaxWidth)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
                     .padding(horizontal = FolioSpacing.large, vertical = FolioSpacing.small),
                 verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
             ) {
@@ -176,6 +182,7 @@ internal fun WidgetConfigurationScreen(
             modifier = Modifier.weight(1f),
             showHeading = false,
             contentTopSpacing = FolioSpacing.small,
+            contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
         ) {
 
         when {
@@ -263,14 +270,19 @@ internal fun WidgetConfigurationScreen(
                 }
             }
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = FolioSpacing.large)
-                .padding(bottom = FolioSpacing.large),
-            verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            if (state.saveError) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = FolioWindowTokens.Content.formMaxWidth)
+                    .fillMaxWidth()
+                    .padding(horizontal = FolioSpacing.large)
+                    .padding(bottom = FolioSpacing.large),
+                verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+            ) {
+                if (state.saveError) {
                 FolioStateMessage(
                     message = stringResource(R.string.widget_config_save_error),
                     kind = FolioMessageKind.Error,
@@ -326,6 +338,7 @@ internal fun WidgetConfigurationScreen(
                         )
                     }
                 }
+            }
             }
         }
     }

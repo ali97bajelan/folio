@@ -50,6 +50,7 @@ import com.example.folio.presentation.design.FolioShapeTokens
 import com.example.folio.presentation.design.FolioSpacing
 import com.example.folio.presentation.design.FolioStateMessage
 import com.example.folio.presentation.design.FolioTheme
+import com.example.folio.presentation.design.FolioWindowTokens
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.Locale
@@ -192,6 +193,7 @@ internal fun LoanCalculatorScreen() {
         title = stringResource(R.string.loan_calculator_title),
         showHeading = false,
         contentTopSpacing = FolioSpacing.small,
+        contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.large)) {
             FolioCard(modifier = Modifier.fillMaxWidth()) {
