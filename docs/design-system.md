@@ -1,12 +1,21 @@
 # Folio design system
 
-This is the implementation guide for new Folio screens, feature flows, and home-screen widgets. Shared definitions live in [FolioTokens.kt](../app/src/main/java/com/example/folio/presentation/design/FolioTokens.kt), [FolioTheme.kt](../app/src/main/java/com/example/folio/presentation/design/FolioTheme.kt), [FolioComponents.kt](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt), and [FolioWidgetTheme.kt](../app/src/main/java/com/example/folio/presentation/widget/FolioWidgetTheme.kt). Use those definitions as the source of truth; this guide records the current values and how production code uses them.
+Use this guide to build and review Folio screens, feature flows, home-screen widgets, and widget picker previews. The Kotlin definitions and Android resources are the source of truth for implementation.
 
-The guide distinguishes:
+- [Foundations](#foundations)
+- [Components](#components)
+- [Layout and interaction patterns](#layout-and-interaction-patterns)
+- [Content and financial data](#content-and-financial-data)
+- [Accessibility](#accessibility)
+- [Widgets and Android resources](#widgets-and-android-resources)
+- [Contribution and verification](#contribution-and-verification)
 
-- **Established default** — provided by a shared Folio component or token and suitable for new work.
-- **Observed exception** — existing screen-specific behavior or literal; do not copy it as a system rule.
-- **Open decision** — the implementation does not establish one app-wide answer.
+## Quick start
+
+1. Use `FolioTheme` for Compose screens and `FolioWidgetTheme` for Glance widgets. [Compose theme](../app/src/main/java/com/example/folio/presentation/design/FolioTheme.kt), [Glance theme](../app/src/main/java/com/example/folio/presentation/widget/FolioWidgetTheme.kt)
+2. Reuse a shared component for the same purpose and behavior. Start a Compose page with `FolioPage`, use `FolioTopBar` on child routes, and use `FolioCard` for repeated card surfaces. [Shared components](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt)
+3. Use theme roles for color, typography, and shapes. Use semantic roles for financial states and named tokens for layout, icons, elevation, motion, and touch targets. [Shared tokens](../app/src/main/java/com/example/folio/presentation/design/FolioTokens.kt)
+4. Localize labels and feedback, format financial values with the active locale, and check the affected UI in light and dark appearance. [Content and financial data](#content-and-financial-data), [Verification checklist](#verification-checklist)
 
 ## Foundations
 
@@ -20,7 +29,7 @@ The guide distinguishes:
 | `AppTheme.LIGHT` | `FolioLightColorScheme` and `FolioLightSemanticColors` | Light Folio providers are fixed for both launcher day and night modes |
 | `AppTheme.SYSTEM` | Uses `isSystemInDarkTheme()` | Day/night `ColorProviders` resolve from system appearance |
 
-`FolioTheme` is the Compose root and `FolioWidgetTheme` is the Glance root. The Android XML theme and picker preview resources use Android's `values` and `values-night` qualifiers. Those XML resources follow system night mode; the app's explicit appearance choice is passed to Compose and to live widgets. See [Theme.Folio resources](../app/src/main/res/values/themes.xml), [night Theme.Folio resources](../app/src/main/res/values-night/themes.xml), and the widget appearance section below.
+`FolioTheme` is the Compose root and `FolioWidgetTheme` is the Glance root. The Android XML theme and picker preview resources use Android's `values` and `values-night` qualifiers. Those XML resources follow system night mode; the app's explicit appearance choice is passed to Compose and to live widgets. See [Theme.Folio resources](../app/src/main/res/values/themes.xml), [night Theme.Folio resources](../app/src/main/res/values-night/themes.xml), and [widget appearance](#glance-theme-and-tokens).
 
 ### Color roles
 
@@ -171,11 +180,11 @@ Use a Folio wrapper whenever it expresses the same repeated purpose and behavior
 
 If a direct Material pattern starts repeating with the same Folio-specific styling or state behavior, extend or add a named shared component and document it here. Do not wrap a one-off primitive solely to rename it.
 
-## Screens and flows
+## Layout and interaction patterns
 
 ### Page structure and navigation
 
-`PortfolioApp` owns `FolioTheme`, the root Material `Scaffold`, route state, the contextual top bar, and an adaptive `NavigationSuiteScaffold`. It uses `FOLIO_NAVIGATION_DESTINATIONS` as the shared destination model; the T2 window policy selects a bottom bar or start rail on the top-level routes `dashboard`, `assets`, `transactions`, and `settings`, while child routes use `NavigationSuiteType.None`. `selectedFolioNavigationRoute` keeps selection route-driven, and `FolioNavigationTest` covers top-level selection and child-route behavior. The existing `NavHost`/`NavController` route pattern remains in place; use `PriceAlertDestination` as the typed route example. See [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt).
+`PortfolioApp` owns `FolioTheme`, the root Material `Scaffold`, route state, the contextual top bar, and an adaptive `NavigationSuiteScaffold`. It uses `FOLIO_NAVIGATION_DESTINATIONS` as the shared destination model; the window policy selects a bottom bar or start rail on the top-level routes `dashboard`, `assets`, `transactions`, and `settings`, while child routes use `NavigationSuiteType.None`. `selectedFolioNavigationRoute` keeps selection route-driven, and `FolioNavigationTest` covers top-level selection and child-route behavior. The existing `NavHost`/`NavController` route pattern remains in place; use `PriceAlertDestination` as the typed route example. See [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt).
 
 Use `FolioTopBar` on child routes. Its back callback should follow the destination's cancellation or discard behavior before popping. The current `BackHandler` explicitly cancels price-alert editor state before popping those editor routes; do not assume every destination has that custom handler.
 
@@ -225,7 +234,7 @@ User-facing labels and messages are Android string resources, read with `stringR
 
 ### Financial formatting and signs
 
-**Established default:** use the shared number primitives in [FinancialFormatters.kt](../app/src/main/java/com/example/folio/util/FinancialFormatters.kt) for displayed financial values. Resolve the locale from `LocalConfiguration.current` in Compose or from the localized Glance context, then pass it to the formatter. [AppLanguage.kt](../app/src/main/java/com/example/folio/presentation/AppLanguage.kt) applies the saved app language; [widgetLocalizedContext](../app/src/main/java/com/example/folio/presentation/widget/WidgetLayout.kt) applies it for live widgets. The formatter preserves that language's separators and grouping while forcing Latin digits through `withEnglishDigits()`.
+Use the shared number primitives in [FinancialFormatters.kt](../app/src/main/java/com/example/folio/util/FinancialFormatters.kt) for displayed financial values. Resolve the locale from `LocalConfiguration.current` in Compose or from the localized Glance context, then pass it to the formatter. [AppLanguage.kt](../app/src/main/java/com/example/folio/presentation/AppLanguage.kt) applies the saved app language; [widgetLocalizedContext](../app/src/main/java/com/example/folio/presentation/widget/WidgetLayout.kt) applies it for live widgets. The formatter preserves that language's separators and grouping while forcing Latin digits through `withEnglishDigits()`.
 
 - `financialNumberFormat` creates a grouped number formatter with 0–2 fraction digits and `RoundingMode.HALF_UP` by default. Pass explicit minimum/maximum fraction digits, `groupingUsed`, and rounding when the value's meaning requires another policy.
 - `formatFinancialNumber` applies the same number rules when a formatted string is enough.
@@ -254,7 +263,7 @@ Use the sign plus `LocalFolioSemanticColors.current.gain` or `.loss` for financi
 
 Unavailable values use the localized `unavailable` resource in portfolio screens and widgets. The portfolio widget has a distinct masked-total state (`••••`). Market-watch rows expose refresh failure, unsupported quote, stale freshness, and cached quote age; stale/error status uses the warning role and the row accessibility description contains the instrument, state, price, and change. Alert flows explain waiting for a quote or a stale/source condition inline. See [AssetPriceWidget.kt](../app/src/main/java/com/example/folio/presentation/widget/AssetPriceWidget.kt), [WidgetLayout.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetLayout.kt), and [PriceAlertEditor.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertEditor.kt).
 
-## Accessibility and adaptation
+## Accessibility
 
 - Use `FolioIconAction`'s required description for icon-only actions. Give custom actionable rows a useful combined description when separate children do not communicate the whole action; `PriceAlertsScreen` and widget rows show this pattern.
 - `FolioStateMessage` sets `LiveRegionMode.Polite`. Use it for dynamic state announcements rather than plain text that changes silently.
@@ -262,9 +271,9 @@ Unavailable values use the localized `unavailable` resource in portfolio screens
 - Keep text in `sp` through Material typography roles and `FolioWidgetTokens.Type`. Preserve line limits and ellipsis only where the content remains understandable; test longer localized labels and financial values.
 - Use `FolioFinancialValue`/`isolateFinancialText` for financial values in RTL layouts. The chart has a screen-specific semantics summary, previous/next accessibility actions, focus support, and arrow/Home/End key handling in `PortfolioApp.chartNavigation`.
 - Use `KeyboardOptions` for the intended input type. No shared keyboard-focus traversal pattern is defined beyond the chart's explicit focus support.
-- `FolioPage` wraps page actions with `FlowRow`, and several widget layouts branch on actual `LocalSize`. `FolioWindowLayoutPolicy` resolves usable window and fold geometry; `PortfolioApp` uses its result to select a bottom bar or start rail on top-level routes, hides the suite on child routes, and bounds the shell to a selected fold region. Edge-to-edge, system-bar, snackbar, and per-surface IME ownership are implemented. T7's assemble, unit-test, lint, and Compose preview checks passed. The reviewed previews use fixed synthetic bounds; live fold updates, platform system-bar icon contrast, keyboard animation, and focus-driven scrolling remain runtime checks.
-
-The Compose color and token tests do not prove contrast for every foreground/background pair. Visually check text and controls in both appearance modes, confirm TalkBack labels and state announcements, and check touch bounds, large font scale, RTL, small widths, and keyboard overlap on device. For wide layouts, agree on the navigation and pane behavior before selecting a breakpoint.
+- Check text and control contrast in both appearance modes. Preserve signs and readable state labels alongside semantic colors.
+- Check narrow widths, large text, and longer localized values. `FolioPage` wraps actions with `FlowRow`, and widgets adapt to the available `LocalSize`.
+- Check TalkBack, touch bounds, focus order, and keyboard overlap on device. Use the shared window policy for adaptive navigation and agree on pane behavior before introducing a new breakpoint.
 
 ## Widgets and Android resources
 
@@ -337,24 +346,30 @@ The widget providers point `android:previewLayout` and `android:previewImage` at
 
 A picker image/layout is a static sample. It does not run the widget's loading, stale, failed, hidden-value, or saved appearance logic. Verify live widget rendering separately in a launcher or device preview, including the app's selected appearance and the compact/expanded layouts.
 
-## Building a new feature
+## Contribution and verification
 
-- [ ] Pick the closest production flow to extend: dashboard pages in `PortfolioApp.kt`, alert list/editor in `PriceAlertsScreen.kt` and `PriceAlertEditor.kt`, or widget setup in `WidgetConfigurationScreen.kt`.
-- [ ] Build under `FolioTheme`; use `FolioPage`, `FolioTopBar`, `FolioCard`, and the matching action/input/state components before writing a local equivalent.
-- [ ] Use `MaterialTheme` roles, `LocalFolioSemanticColors`, and the named spacing, icon, shape, elevation, and touch tokens. Do not add palette literals to UI code.
-- [ ] Cover loading, empty, error, disabled, success, and destructive-confirmation paths that the feature can reach. Use localized strings and keep labels/actions explicit.
-- [ ] Format numeric values with [FinancialFormatters.kt](../app/src/main/java/com/example/folio/util/FinancialFormatters.kt), passing the screen/widget locale; choose precision, grouping, units, and signs for the value's meaning. Keep input parsing and missing/stale states in their domain flows.
-- [ ] Add semantics and descriptions for icon-only or custom clickable controls; verify field errors, announcements, keyboard behavior, RTL, and larger fonts.
-- [ ] Check light and dark appearance. For screen layouts, check a narrow width and the largest supported text scale; for widgets, check compact and expanded live sizes and the static picker preview separately.
-- [ ] If a role or reusable pattern is genuinely missing, add a named shared token/component and document its purpose in `FolioTokens.kt`, `FolioComponents.kt`, or this guide as appropriate. Keep Kotlin, widget, XML light, and XML night roles aligned.
-- [ ] Use available previews and tests as supporting checks. Current coverage includes four loan-calculator previews, `FolioTokensTest`, `FolioNavigationTest`, `FinancialTextDirectionTest`, and widget presentation tests. Those tests are unit coverage; no Compose UI-test fixture is present today.
+### Extending the system
 
-## Observed exceptions and open decisions
+- Extend the closest production flow. Use the dashboard, price-alert list and editor, or widget configuration as a reference for equivalent behavior.
+- Add a shared component or named token when an existing one cannot express a reusable pattern. Document its purpose and usage here alongside the implementation. Keep shared roles aligned across Compose, Glance, and light and dark XML resources where applicable.
+- Keep feature-specific behavior with its implementation. Widget breakpoints and domain-specific formatting rules are examples.
 
-This section records any remaining exceptions and open decisions.
+### Verification checklist
 
-- **Wide-screen and insets behavior:** T2–T6 implement the shared window/fold policy, adaptive navigation, page-width limits, edge-to-edge and inset ownership, and per-surface IME behavior. T7 completed the requested Gradle gate and visually reviewed compact, medium, wide, and compact-height light/dark shell previews, Persian RTL navigation, a selected fold region, cutout/system-bar snackbar cases, child routing, and compact/wide form previews with hidden/visible synthetic IME. The synthetic cases do not verify live fold updates, platform system-bar icon contrast, keyboard animation, or focus-driven scrolling. No emulator or connected-device checks were run.
+- [ ] Check the affected UI in light and dark appearance, including contrast and visible focus.
+- [ ] Exercise the loading, empty, error, disabled, success, and destructive-confirmation states that the feature can reach. Check localized labels and recovery actions.
+- [ ] Check financial precision, signs, units, and missing or stale values. Verify the reading order and layout of financial values in Persian RTL.
+- [ ] For screens, check a narrow width and large text. For adaptive changes, also check wide and compact-height windows, navigation placement, and fold regions when applicable.
+- [ ] For accessibility and form changes, verify TalkBack labels and announcements, touch targets, keyboard navigation, IME resizing, and focus-driven scrolling on device.
+- [ ] For widgets, check compact and expanded live layouts in the launcher and review the static picker preview separately. Verify the selected appearance and data states in the live widget.
 
-### Audit evidence
+### Preview and test references
 
-The guide was checked against [FolioTokensTest.kt](../app/src/test/java/com/example/folio/presentation/design/FolioTokensTest.kt), [FolioNavigationTest.kt](../app/src/test/java/com/example/folio/presentation/FolioNavigationTest.kt), [FinancialTextDirectionTest.kt](../app/src/test/java/com/example/folio/presentation/design/FinancialTextDirectionTest.kt), [AssetPriceWidgetPresentationTest.kt](../app/src/test/java/com/example/folio/presentation/widget/AssetPriceWidgetPresentationTest.kt), and [PortfolioWidgetPresentationTest.kt](../app/src/test/java/com/example/folio/presentation/widget/PortfolioWidgetPresentationTest.kt). The requested `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` command passed, including 182 unit tests. Compose previews in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) cover compact 360×800 light/dark, medium 700×900 rail light/dark, wide 1024×768 rail light/dark and Persian RTL, compact-height 800×400 bottom navigation light/dark, child routes, simulated cutout/system-bar with snackbar, and a selected fold region. [FolioComponents.kt](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt) has 1024×768 form-width light/dark and Persian, 360×800 Persian and synthetic IME hidden/visible light/dark, plus 700×900 synthetic IME hidden/visible light/dark previews with a fixed footer. These host previews verify the selected bounds and visual placement only; live fold callbacks, platform system-bar contrast, keyboard animation, and focus-driven scrolling remain unverified. [LoanCalculatorScreen.kt](../app/src/main/java/com/example/folio/presentation/LoanCalculatorScreen.kt) also has English light/dark and Persian light/dark previews; its external inflation section is in the loading state in preview.
+| Area | Reference |
+| --- | --- |
+| App shell | Compact, medium, wide, compact-height, Persian RTL, child route, fold region, and simulated cutout and snackbar previews. [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) |
+| Shared forms | Form-width, Persian RTL, and simulated IME previews with pinned actions. [FolioComponents.kt](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt) |
+| Loan calculator | English and Persian previews in light and dark appearance. [LoanCalculatorScreen.kt](../app/src/main/java/com/example/folio/presentation/LoanCalculatorScreen.kt) |
+| Unit tests | [FolioTokensTest.kt](../app/src/test/java/com/example/folio/presentation/design/FolioTokensTest.kt), [FolioNavigationTest.kt](../app/src/test/java/com/example/folio/presentation/FolioNavigationTest.kt), [FinancialTextDirectionTest.kt](../app/src/test/java/com/example/folio/presentation/design/FinancialTextDirectionTest.kt), [AssetPriceWidgetPresentationTest.kt](../app/src/test/java/com/example/folio/presentation/widget/AssetPriceWidgetPresentationTest.kt), [PortfolioWidgetPresentationTest.kt](../app/src/test/java/com/example/folio/presentation/widget/PortfolioWidgetPresentationTest.kt) |
+
+Use previews for visual checks with controlled bounds and state. Use a device or emulator to check live fold changes, system-bar icon contrast, keyboard animation, and focus-driven scrolling.
