@@ -46,7 +46,7 @@ fun rememberFolioWindowLayoutInput(): FolioWindowLayoutInput {
                 .map { layoutInfo ->
                     layoutInfo.displayFeatures
                         .filterIsInstance<FoldingFeature>()
-                        .map { feature -> feature.toFolioWindowFold(density) }
+                        .mapNotNull { feature -> feature.toFolioWindowFold(density) }
                 }
         } ?: flowOf(emptyList())
     }
@@ -74,8 +74,13 @@ private fun Insets.toFolioWindowInsets(density: Density): FolioWindowInsets = wi
     )
 }
 
-private fun FoldingFeature.toFolioWindowFold(density: Density): FolioWindowFold {
+private fun FoldingFeature.toFolioWindowFold(density: Density): FolioWindowFold? {
     val featureBounds = bounds
+    val foldOrientation = when (orientation) {
+        FoldingFeature.Orientation.VERTICAL -> FolioFoldOrientation.VERTICAL
+        FoldingFeature.Orientation.HORIZONTAL -> FolioFoldOrientation.HORIZONTAL
+        else -> return null
+    }
     return with(density) {
         FolioWindowFold(
             bounds = FolioWindowBounds(
@@ -84,10 +89,7 @@ private fun FoldingFeature.toFolioWindowFold(density: Density): FolioWindowFold 
                 rightDp = featureBounds.right.toDp().value,
                 bottomDp = featureBounds.bottom.toDp().value,
             ),
-            orientation = when (orientation) {
-                FoldingFeature.Orientation.VERTICAL -> FolioFoldOrientation.VERTICAL
-                FoldingFeature.Orientation.HORIZONTAL -> FolioFoldOrientation.HORIZONTAL
-            },
+            orientation = foldOrientation,
             isSeparating = isSeparating,
             occlusion = if (occlusionType == FoldingFeature.OcclusionType.FULL) {
                 FolioFoldOcclusion.FULL

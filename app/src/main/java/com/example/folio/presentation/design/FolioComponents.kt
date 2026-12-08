@@ -816,68 +816,94 @@ private fun FolioPageFormWidthPreview(theme: AppTheme, imeBottom: Dp = 0.dp) {
         val syntheticImeInsets = remember(density, imeBottom) {
             WindowInsets(bottom = with(density) { imeBottom.roundToPx() })
         }
-        Box(
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
         ) {
-            FolioPage(
-                title = stringResource(R.string.add_transaction_title),
-                modifier = Modifier.windowInsetsPadding(syntheticImeInsets),
-                contentTopSpacing = FolioSpacing.small,
-                contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
-                actions = {
-                    FolioSecondaryButton(
-                        text = stringResource(R.string.price_alert_asset_action),
-                        onClick = {},
-                    )
-                    FolioPrimaryButton(
-                        text = stringResource(R.string.add_transaction_title),
-                        onClick = {},
-                    )
-                },
-                footer = {
-                    Surface(color = MaterialTheme.colorScheme.surface) {
-                        FolioButtonRow(
-                            modifier = Modifier.padding(
-                                horizontal = FolioSpacing.large,
-                                vertical = FolioSpacing.medium,
-                            ),
-                        ) {
-                            FolioSecondaryButton(
-                                text = stringResource(R.string.cancel),
-                                onClick = {},
-                                modifier = Modifier.weight(1f),
-                            )
-                            FolioPrimaryButton(
-                                text = stringResource(R.string.price_alert_save),
-                                onClick = {},
-                                modifier = Modifier.weight(1f),
+            Box(modifier = Modifier.fillMaxSize()) {
+                FolioPage(
+                    title = stringResource(R.string.add_transaction_title),
+                    modifier = Modifier.windowInsetsPadding(syntheticImeInsets),
+                    contentTopSpacing = FolioSpacing.small,
+                    contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
+                    actions = {
+                        FolioSecondaryButton(
+                            text = stringResource(R.string.price_alert_asset_action),
+                            onClick = {},
+                        )
+                        FolioPrimaryButton(
+                            text = stringResource(R.string.add_transaction_title),
+                            onClick = {},
+                        )
+                    },
+                    footer = {
+                        Surface(color = MaterialTheme.colorScheme.surface) {
+                            FolioButtonRow(
+                                modifier = Modifier.padding(
+                                    horizontal = FolioSpacing.large,
+                                    vertical = FolioSpacing.medium,
+                                ),
+                            ) {
+                                FolioSecondaryButton(
+                                    text = stringResource(R.string.cancel),
+                                    onClick = {},
+                                    modifier = Modifier.weight(1f),
+                                )
+                                FolioPrimaryButton(
+                                    text = stringResource(R.string.price_alert_save),
+                                    onClick = {},
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    },
+                ) {
+                    FolioCard(modifier = Modifier.fillMaxWidth()) {
+                        FolioField(
+                            value = "",
+                            onValueChange = {},
+                            label = stringResource(R.string.name),
+                        )
+                        FolioField(
+                            value = "",
+                            onValueChange = {},
+                            label = stringResource(R.string.notes),
+                        )
+                        FolioField(
+                            value = "",
+                            onValueChange = {},
+                            label = stringResource(R.string.quantity),
+                        )
+                        FolioField(
+                            value = "",
+                            onValueChange = {},
+                            label = stringResource(R.string.price),
+                        )
+                        FolioField(
+                            value = "",
+                            onValueChange = {},
+                            label = stringResource(R.string.currency),
+                        )
+                        FolioField(
+                            value = "",
+                            onValueChange = {},
+                            label = stringResource(R.string.location),
+                        )
+                    }
+                }
+                if (imeBottom > 0.dp) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(imeBottom),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                "Keyboard area (synthetic)",
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
-                    }
-                },
-            ) {
-                FolioCard(modifier = Modifier.fillMaxWidth()) {
-                    FolioField(
-                        value = "",
-                        onValueChange = {},
-                        label = stringResource(R.string.name),
-                    )
-                    FolioField(
-                        value = "",
-                        onValueChange = {},
-                        label = stringResource(R.string.notes),
-                    )
-                }
-            }
-            if (imeBottom > 0.dp) {
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(imeBottom),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Keyboard area (synthetic)", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

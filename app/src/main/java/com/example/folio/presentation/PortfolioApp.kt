@@ -3784,9 +3784,6 @@ private fun PortfolioShellPreview(
             else -> previewInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
         }
         val snackbarHost = remember { SnackbarHostState() }
-        LaunchedEffect(showSnackbar, snackbarHost) {
-            if (showSnackbar) snackbarHost.showSnackbar("System inset preview")
-        }
 
         Box(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
@@ -3813,7 +3810,13 @@ private fun PortfolioShellPreview(
                     Scaffold(
                         containerColor = MaterialTheme.colorScheme.background,
                         contentWindowInsets = contentWindowInsets,
-                        snackbarHost = { SnackbarHost(snackbarHost) },
+                        snackbarHost = {
+                            if (showSnackbar) {
+                                Snackbar { Text("System inset preview") }
+                            } else {
+                                SnackbarHost(snackbarHost)
+                            }
+                        },
                         topBar = {
                             if (isFolioTopLevelRoute(currentRoute)) {
                                 FolioBrandTopBar(
