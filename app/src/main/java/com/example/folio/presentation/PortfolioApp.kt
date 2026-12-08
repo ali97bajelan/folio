@@ -910,6 +910,7 @@ private fun Page(
     action: (@Composable () -> Unit)? = null,
     showHeading: Boolean = true,
     contentMaxWidth: Dp = FolioWindowTokens.Content.standardMaxWidth,
+    contentTopSpacing: Dp = FolioSpacing.extraLarge,
     content: @Composable ColumnScope.() -> Unit,
 ) = FolioPage(
     title = title,
@@ -919,6 +920,7 @@ private fun Page(
     actionAlignment = actionAlignment,
     actions = action,
     contentMaxWidth = contentMaxWidth,
+    contentTopSpacing = contentTopSpacing,
     content = content,
 )
 
@@ -3424,7 +3426,12 @@ private fun Settings(
     priceAlerts: () -> Unit,
     loanCalculator: () -> Unit,
 ) {
-    Page(stringResource(R.string.nav_more), subtitle = null, showHeading = false) {
+    Page(
+        title = stringResource(R.string.nav_more),
+        subtitle = null,
+        showHeading = false,
+        contentTopSpacing = FolioSpacing.small,
+    ) {
         SettingsEntry(
             title = stringResource(R.string.widget_management_title),
             description = stringResource(R.string.widget_management_hint),
@@ -3494,6 +3501,7 @@ private fun SettingsEntry(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
+            verticalPadding = FolioSpacing.extraSmall,
         ) {
             Text(title, fontWeight = FontWeight.Bold)
             Tiny(description)
