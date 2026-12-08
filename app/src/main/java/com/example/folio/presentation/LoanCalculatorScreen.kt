@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
@@ -191,6 +192,7 @@ internal fun LoanCalculatorScreen() {
 
     FolioPage(
         title = stringResource(R.string.loan_calculator_title),
+        modifier = Modifier.imePadding(),
         showHeading = false,
         contentTopSpacing = FolioSpacing.small,
         contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,

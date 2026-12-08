@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -57,9 +59,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -160,10 +164,12 @@ fun FolioTopBar(
     onBack: () -> Unit,
     backDescription: String,
     modifier: Modifier = Modifier,
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
         modifier = modifier,
+        windowInsets = windowInsets,
         title = {
             Text(
                 text = title,
@@ -755,56 +761,101 @@ private fun FolioPageFormWidthCompactPersianPreview() {
     FolioPageFormWidthPreview(theme = AppTheme.LIGHT)
 }
 
+@Preview(name = "Form IME hidden light", showBackground = true, widthDp = 700, heightDp = 900)
 @Composable
-private fun FolioPageFormWidthPreview(theme: AppTheme) {
+private fun FolioPageFormImeHiddenLightPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.LIGHT)
+}
+
+@Preview(name = "Form IME visible light", showBackground = true, widthDp = 700, heightDp = 900)
+@Composable
+private fun FolioPageFormImeVisibleLightPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.LIGHT, imeBottom = 280.dp)
+}
+
+@Preview(name = "Form IME hidden dark", showBackground = true, widthDp = 700, heightDp = 900)
+@Composable
+private fun FolioPageFormImeHiddenDarkPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.DARK)
+}
+
+@Preview(name = "Form IME visible dark", showBackground = true, widthDp = 700, heightDp = 900)
+@Composable
+private fun FolioPageFormImeVisibleDarkPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.DARK, imeBottom = 280.dp)
+}
+
+@Composable
+private fun FolioPageFormWidthPreview(theme: AppTheme, imeBottom: Dp = 0.dp) {
     FolioTheme(theme = theme) {
-        FolioPage(
-            title = stringResource(R.string.add_transaction_title),
-            contentTopSpacing = FolioSpacing.small,
-            contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
-            actions = {
-                FolioSecondaryButton(
-                    text = stringResource(R.string.price_alert_asset_action),
-                    onClick = {},
-                )
-                FolioPrimaryButton(
-                    text = stringResource(R.string.add_transaction_title),
-                    onClick = {},
-                )
-            },
-            footer = {
-                Surface(color = MaterialTheme.colorScheme.surface) {
-                    FolioButtonRow(
-                        modifier = Modifier.padding(
-                            horizontal = FolioSpacing.large,
-                            vertical = FolioSpacing.medium,
-                        ),
-                    ) {
-                        FolioSecondaryButton(
-                            text = stringResource(R.string.cancel),
-                            onClick = {},
-                            modifier = Modifier.weight(1f),
-                        )
-                        FolioPrimaryButton(
-                            text = stringResource(R.string.price_alert_save),
-                            onClick = {},
-                            modifier = Modifier.weight(1f),
-                        )
+        val density = LocalDensity.current
+        val syntheticImeInsets = remember(density, imeBottom) {
+            WindowInsets(bottom = with(density) { imeBottom.roundToPx() })
+        }
+        Box(
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        ) {
+            FolioPage(
+                title = stringResource(R.string.add_transaction_title),
+                modifier = Modifier.windowInsetsPadding(syntheticImeInsets),
+                contentTopSpacing = FolioSpacing.small,
+                contentMaxWidth = FolioWindowTokens.Content.formMaxWidth,
+                actions = {
+                    FolioSecondaryButton(
+                        text = stringResource(R.string.price_alert_asset_action),
+                        onClick = {},
+                    )
+                    FolioPrimaryButton(
+                        text = stringResource(R.string.add_transaction_title),
+                        onClick = {},
+                    )
+                },
+                footer = {
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        FolioButtonRow(
+                            modifier = Modifier.padding(
+                                horizontal = FolioSpacing.large,
+                                vertical = FolioSpacing.medium,
+                            ),
+                        ) {
+                            FolioSecondaryButton(
+                                text = stringResource(R.string.cancel),
+                                onClick = {},
+                                modifier = Modifier.weight(1f),
+                            )
+                            FolioPrimaryButton(
+                                text = stringResource(R.string.price_alert_save),
+                                onClick = {},
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                },
+            ) {
+                FolioCard(modifier = Modifier.fillMaxWidth()) {
+                    FolioField(
+                        value = "",
+                        onValueChange = {},
+                        label = stringResource(R.string.name),
+                    )
+                    FolioField(
+                        value = "",
+                        onValueChange = {},
+                        label = stringResource(R.string.notes),
+                    )
+                }
+            }
+            if (imeBottom > 0.dp) {
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(imeBottom),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Keyboard area (synthetic)", style = MaterialTheme.typography.labelLarge)
                     }
                 }
-            },
-        ) {
-            FolioCard(modifier = Modifier.fillMaxWidth()) {
-                FolioField(
-                    value = "",
-                    onValueChange = {},
-                    label = stringResource(R.string.name),
-                )
-                FolioField(
-                    value = "",
-                    onValueChange = {},
-                    label = stringResource(R.string.notes),
-                )
             }
         }
     }

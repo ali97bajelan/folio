@@ -52,7 +52,11 @@ data class FolioWindowLayoutInput(
     val safeDrawingInsets: FolioWindowInsets = FolioWindowInsets(),
     val imeInsets: FolioWindowInsets = FolioWindowInsets(),
     val foldingFeatures: List<FolioWindowFold> = emptyList(),
-)
+) {
+    /** Bounds after persistent system and cutout insets, before fold partitioning. */
+    val safeDrawingBounds: FolioWindowBounds
+        get() = safeDrawingInsets.applyTo(windowBounds)
+}
 
 data class FolioWindowLayout(
     val usableBounds: FolioWindowBounds,
@@ -71,7 +75,7 @@ object FolioWindowLayoutPolicy {
         input: FolioWindowLayoutInput,
         isRtl: Boolean,
     ): FolioWindowLayout {
-        var usableBounds = input.safeDrawingInsets.applyTo(input.windowBounds)
+        var usableBounds = input.safeDrawingBounds
 
         input.foldingFeatures
             .asSequence()
@@ -113,14 +117,6 @@ object FolioWindowLayoutPolicy {
             FolioFoldOrientation.VERTICAL -> if (isRtl) second else first
             FolioFoldOrientation.HORIZONTAL -> first
         }
-    }
-
-    private fun FolioWindowInsets.applyTo(bounds: FolioWindowBounds): FolioWindowBounds {
-        val safeLeft = (bounds.leftDp + leftDp.coerceAtLeast(0f)).coerceIn(bounds.leftDp, bounds.rightDp)
-        val safeTop = (bounds.topDp + topDp.coerceAtLeast(0f)).coerceIn(bounds.topDp, bounds.bottomDp)
-        val safeRight = (bounds.rightDp - rightDp.coerceAtLeast(0f)).coerceIn(safeLeft, bounds.rightDp)
-        val safeBottom = (bounds.bottomDp - bottomDp.coerceAtLeast(0f)).coerceIn(safeTop, bounds.bottomDp)
-        return FolioWindowBounds(safeLeft, safeTop, safeRight, safeBottom)
     }
 
     private fun FolioWindowBounds.splitBy(fold: FolioWindowFold): List<FolioWindowBounds>? {
@@ -176,4 +172,12 @@ object FolioWindowLayoutPolicy {
 
     private fun FolioWindowBounds.emptyAtStart(): FolioWindowBounds =
         FolioWindowBounds(leftDp, topDp, leftDp, topDp)
+}
+
+private fun FolioWindowInsets.applyTo(bounds: FolioWindowBounds): FolioWindowBounds {
+    val safeLeft = (bounds.leftDp + leftDp.coerceAtLeast(0f)).coerceIn(bounds.leftDp, bounds.rightDp)
+    val safeTop = (bounds.topDp + topDp.coerceAtLeast(0f)).coerceIn(bounds.topDp, bounds.bottomDp)
+    val safeRight = (bounds.rightDp - rightDp.coerceAtLeast(0f)).coerceIn(safeLeft, bounds.rightDp)
+    val safeBottom = (bounds.bottomDp - bottomDp.coerceAtLeast(0f)).coerceIn(safeTop, bounds.bottomDp)
+    return FolioWindowBounds(safeLeft, safeTop, safeRight, safeBottom)
 }

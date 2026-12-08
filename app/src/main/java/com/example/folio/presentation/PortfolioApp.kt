@@ -124,6 +124,13 @@ import com.example.folio.presentation.widget.WidgetUpdateCoordinator
 import com.example.folio.presentation.widget.resolveMarketWatchAlertRoute
 import com.example.folio.presentation.widget.resolveWidgetKind
 import com.example.folio.presentation.window.FolioNavigationPresentation
+import com.example.folio.presentation.window.FolioFoldOcclusion
+import com.example.folio.presentation.window.FolioFoldOrientation
+import com.example.folio.presentation.window.FolioWindowBounds
+import com.example.folio.presentation.window.FolioWindowFold
+import com.example.folio.presentation.window.FolioWindowInsets
+import com.example.folio.presentation.window.FolioWindowLayout
+import com.example.folio.presentation.window.FolioWindowLayoutInput
 import com.example.folio.presentation.window.FolioWindowLayoutPolicy
 import com.example.folio.presentation.window.rememberFolioWindowLayoutInput
 import com.example.folio.util.formatFinancialNumber
@@ -270,6 +277,24 @@ internal fun isFolioTopLevelRoute(route: String): Boolean =
 
 internal fun selectedFolioNavigationRoute(currentRoute: String): String? =
     currentRoute.takeIf(::isFolioTopLevelRoute)
+
+@Composable
+private fun Modifier.folioShellBounds(
+    windowInput: FolioWindowLayoutInput,
+    layout: FolioWindowLayout,
+): Modifier {
+    val bounds = layout.usableBounds
+    return if (bounds == windowInput.safeDrawingBounds) {
+        fillMaxSize()
+    } else {
+        size(
+            width = bounds.widthDp.coerceAtLeast(0f).dp,
+            height = bounds.heightDp.coerceAtLeast(0f).dp,
+        )
+            .absoluteOffset(x = bounds.leftDp.dp, y = bounds.topDp.dp)
+            .consumeWindowInsets(WindowInsets.safeDrawing)
+    }
+}
 
 private sealed interface PriceAlertDestination {
     val route: String
@@ -455,11 +480,41 @@ fun PortfolioApp(
     }
 
     FolioTheme(theme = theme) {
+        val windowInput = rememberFolioWindowLayoutInput()
         val windowLayout = FolioWindowLayoutPolicy.resolve(
-            input = rememberFolioWindowLayoutInput(),
+            input = windowInput,
             isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl,
         )
-        FolioNavigationSuite(
+        val shellUsesSelectedFoldRegion = windowLayout.usableBounds != windowInput.safeDrawingBounds
+        val showsBottomNavigation = isTopLevelRoute &&
+            windowLayout.navigationPresentation == FolioNavigationPresentation.BOTTOM_BAR
+        val showsStartRail = isTopLevelRoute &&
+            windowLayout.navigationPresentation == FolioNavigationPresentation.START_RAIL
+        val emptyInsets = WindowInsets(0, 0, 0, 0)
+        val scaffoldContentWindowInsets = when {
+            shellUsesSelectedFoldRegion -> emptyInsets
+            showsBottomNavigation -> WindowInsets.safeDrawing.exclude(
+                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+            )
+            showsStartRail -> WindowInsets.safeDrawing.exclude(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Start),
+            )
+            else -> WindowInsets.safeDrawing
+        }
+        val topBarWindowInsets = when {
+            shellUsesSelectedFoldRegion -> emptyInsets
+            showsStartRail -> WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Top + WindowInsetsSides.End,
+            )
+            else -> WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+            )
+        }
+        Box(
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        ) {
+            Box(modifier = Modifier.folioShellBounds(windowInput, windowLayout)) {
+                FolioNavigationSuite(
             currentRoute = currentRoute,
             presentation = windowLayout.navigationPresentation,
             onNavigate = { route ->
@@ -471,8 +526,9 @@ fun PortfolioApp(
         ) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = scaffoldContentWindowInsets,
                 snackbarHost = { SnackbarHost(snackbarHost) },
-            topBar = {
+                topBar = {
                 if (isTopLevelRoute) {
                     FolioBrandTopBar(
                         sectionTitle = when (currentRoute) {
@@ -482,12 +538,14 @@ fun PortfolioApp(
                             "settings" -> stringResource(R.string.nav_more)
                             else -> stringResource(R.string.dashboard_title)
                         },
+                        windowInsets = topBarWindowInsets,
                     )
                 } else {
                     FolioTopBar(
                         title = contextualTitle,
                         onBack = discardEditorOnBack,
                         backDescription = backDescription,
+                        windowInsets = topBarWindowInsets,
                         actions = {
                             if (isPriceAlertEditorRoute(currentRoute)) {
                                 Surface(
@@ -525,7 +583,7 @@ fun PortfolioApp(
             NavHost(
                 navController = navigationController,
                 startDestination = "dashboard",
-                modifier = Modifier.padding(paddingValues),
+                modifier = Modifier.padding(paddingValues).consumeWindowInsets(paddingValues),
             ) {
                 composable("dashboard") {
                     Dashboard(
@@ -764,17 +822,28 @@ fun PortfolioApp(
             }
         }
         }
+        }
+        }
     }
 }
 
 @Composable
-private fun FolioBrandTopBar(sectionTitle: String) {
+private fun FolioBrandTopBar(
+    sectionTitle: String,
+    windowInsets: WindowInsets = WindowInsets.safeDrawing.only(
+        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+    ),
+) {
     Surface(
         color = MaterialTheme.colorScheme.background,
         tonalElevation = FolioElevation.level1,
     ) {
         Row(
-            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = FolioSpacing.large),
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(windowInsets)
+                .height(64.dp)
+                .padding(horizontal = FolioSpacing.large),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AndroidView(
@@ -2575,8 +2644,8 @@ private fun AssetForm(
             modifier = Modifier
                 .widthIn(max = FolioWindowTokens.Content.formMaxWidth)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = FolioSpacing.large, vertical = FolioSpacing.medium),
             verticalArrangement = Arrangement.spacedBy(FolioSpacing.medium),
         ) {
@@ -3657,50 +3726,174 @@ private fun PortfolioShellPreview(
     theme: AppTheme,
     presentation: FolioNavigationPresentation,
     currentRoute: String = "dashboard",
+    systemInsets: WindowInsets? = null,
+    windowLayoutInput: FolioWindowLayoutInput? = null,
+    showSnackbar: Boolean = false,
 ) {
     FolioTheme(theme = theme) {
-        FolioNavigationSuite(
-            currentRoute = currentRoute,
-            presentation = presentation,
-            onNavigate = {},
+        val selectedRoute = selectedFolioNavigationRoute(currentRoute)
+        val windowLayout = windowLayoutInput?.let {
+            FolioWindowLayoutPolicy.resolve(it, isRtl = false)
+        }
+        val shellUsesSelectedFoldRegion = windowLayout != null &&
+            windowLayout.usableBounds != windowLayoutInput.safeDrawingBounds
+        val emptyInsets = WindowInsets(0, 0, 0, 0)
+        val previewInsets = systemInsets ?: WindowInsets.safeDrawing
+        val contentWindowInsets = when {
+            shellUsesSelectedFoldRegion -> emptyInsets
+            selectedRoute != null && presentation == FolioNavigationPresentation.BOTTOM_BAR ->
+                previewInsets.exclude(previewInsets.only(WindowInsetsSides.Bottom))
+            selectedRoute != null && presentation == FolioNavigationPresentation.START_RAIL ->
+                previewInsets.exclude(previewInsets.only(WindowInsetsSides.Start))
+            else -> previewInsets
+        }
+        val topBarWindowInsets = when {
+            shellUsesSelectedFoldRegion -> emptyInsets
+            selectedRoute != null && presentation == FolioNavigationPresentation.START_RAIL ->
+                previewInsets.only(WindowInsetsSides.Top + WindowInsetsSides.End)
+            else -> previewInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        }
+        val snackbarHost = remember { SnackbarHostState() }
+        LaunchedEffect(showSnackbar, snackbarHost) {
+            if (showSnackbar) snackbarHost.showSnackbar("System inset preview")
+        }
+
+        Box(
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         ) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                topBar = {
-                    if (isFolioTopLevelRoute(currentRoute)) {
-                        FolioBrandTopBar(sectionTitle = stringResource(R.string.dashboard_title))
-                    } else {
-                        FolioTopBar(
-                            title = stringResource(R.string.asset_details),
-                            onBack = {},
-                            backDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
-            ) { paddingValues ->
-                FolioPage(
-                    title = stringResource(R.string.dashboard_title),
-                    modifier = Modifier.padding(paddingValues),
-                    contentTopSpacing = FolioSpacing.medium,
-                    actions = {
-                        FolioSecondaryButton(
-                            text = stringResource(R.string.price_alert_asset_action),
-                            onClick = {},
-                        )
-                        FolioPrimaryButton(
-                            text = stringResource(R.string.add_transaction_title),
-                            onClick = {},
-                        )
-                    },
+            windowLayoutInput?.foldingFeatures?.forEach { fold ->
+                Box(
+                    modifier = Modifier
+                        .absoluteOffset(x = fold.bounds.leftDp.dp, y = fold.bounds.topDp.dp)
+                        .size(width = fold.bounds.widthDp.dp, height = fold.bounds.heightDp.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+            }
+            val shellModifier = if (windowLayoutInput != null && windowLayout != null) {
+                Modifier.folioShellBounds(windowLayoutInput, windowLayout)
+            } else {
+                Modifier.fillMaxSize()
+            }
+            Box(modifier = shellModifier) {
+                FolioNavigationSuite(
+                    currentRoute = currentRoute,
+                    presentation = presentation,
+                    onNavigate = {},
                 ) {
-                    FolioCard(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = stringResource(R.string.assets_empty_copy),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                    Scaffold(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        contentWindowInsets = contentWindowInsets,
+                        snackbarHost = { SnackbarHost(snackbarHost) },
+                        topBar = {
+                            if (isFolioTopLevelRoute(currentRoute)) {
+                                FolioBrandTopBar(
+                                    sectionTitle = stringResource(R.string.dashboard_title),
+                                    windowInsets = topBarWindowInsets,
+                                )
+                            } else {
+                                FolioTopBar(
+                                    title = stringResource(R.string.asset_details),
+                                    onBack = {},
+                                    backDescription = stringResource(R.string.back),
+                                    windowInsets = topBarWindowInsets,
+                                )
+                            }
+                        },
+                    ) { paddingValues ->
+                        FolioPage(
+                            title = stringResource(R.string.dashboard_title),
+                            modifier = Modifier.padding(paddingValues)
+                                .consumeWindowInsets(paddingValues),
+                            contentTopSpacing = FolioSpacing.medium,
+                            actions = {
+                                FolioSecondaryButton(
+                                    text = stringResource(R.string.price_alert_asset_action),
+                                    onClick = {},
+                                )
+                                FolioPrimaryButton(
+                                    text = stringResource(R.string.add_transaction_title),
+                                    onClick = {},
+                                )
+                            },
+                        ) {
+                            FolioCard(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = stringResource(R.string.assets_empty_copy),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Preview(name = "Shell cutout and snackbar light", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun PortfolioShellInsetsLightPreview() {
+    PortfolioShellInsetsPreview(theme = AppTheme.LIGHT)
+}
+
+@Preview(name = "Shell cutout and snackbar dark", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun PortfolioShellInsetsDarkPreview() {
+    PortfolioShellInsetsPreview(theme = AppTheme.DARK)
+}
+
+@Preview(name = "Child route system bars and snackbar", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun PortfolioShellChildInsetsPreview() {
+    PortfolioShellInsetsPreview(theme = AppTheme.LIGHT, currentRoute = "asset/{id}")
+}
+
+@Composable
+private fun PortfolioShellInsetsPreview(theme: AppTheme, currentRoute: String = "dashboard") {
+    val density = LocalDensity.current
+    val simulatedSystemInsets = remember(density) {
+        WindowInsets(
+            left = with(density) { 24.dp.roundToPx() },
+            top = with(density) { 32.dp.roundToPx() },
+            right = with(density) { 16.dp.roundToPx() },
+            bottom = with(density) { 28.dp.roundToPx() },
+        )
+    }
+    PortfolioShellPreview(
+        theme = theme,
+        presentation = FolioNavigationPresentation.BOTTOM_BAR,
+        currentRoute = currentRoute,
+        systemInsets = simulatedSystemInsets,
+        showSnackbar = true,
+    )
+}
+
+@Preview(name = "Shell selected fold region", showBackground = true, widthDp = 1024, heightDp = 768)
+@Composable
+private fun PortfolioShellFoldRegionPreview() {
+    val input = remember {
+        FolioWindowLayoutInput(
+            windowBounds = FolioWindowBounds(0f, 0f, 1024f, 768f),
+            safeDrawingInsets = FolioWindowInsets(
+                leftDp = 24f,
+                topDp = 30f,
+                rightDp = 24f,
+                bottomDp = 28f,
+            ),
+            foldingFeatures = listOf(
+                FolioWindowFold(
+                    bounds = FolioWindowBounds(510f, 0f, 514f, 768f),
+                    orientation = FolioFoldOrientation.VERTICAL,
+                    isSeparating = true,
+                    occlusion = FolioFoldOcclusion.NONE,
+                ),
+            ),
+        )
+    }
+    val layout = FolioWindowLayoutPolicy.resolve(input, isRtl = false)
+    PortfolioShellPreview(
+        theme = AppTheme.LIGHT,
+        presentation = layout.navigationPresentation,
+        windowLayoutInput = input,
+    )
 }
