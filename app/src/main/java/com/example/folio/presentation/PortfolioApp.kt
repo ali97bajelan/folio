@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.sp
@@ -32,8 +34,15 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -3416,66 +3425,142 @@ private fun Settings(
     loanCalculator: () -> Unit,
 ) {
     Page(stringResource(R.string.nav_more), subtitle = null, showHeading = false) {
-        PanelCard(Modifier.fillMaxWidth()) {
-            FolioListRow(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = widgetManagement,
-            ) {
-                Text(stringResource(R.string.widget_management_title), fontWeight = FontWeight.Bold)
-                Tiny(stringResource(R.string.widget_management_hint))
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        PanelCard(Modifier.fillMaxWidth()) {
-            FolioListRow(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = priceAlerts,
-            ) {
-                Text(stringResource(R.string.price_alert_settings_entry), fontWeight = FontWeight.Bold)
-                Tiny(stringResource(R.string.price_alert_settings_hint))
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        PanelCard(Modifier.fillMaxWidth()) {
-            FolioListRow(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = loanCalculator,
-            ) {
-                Text(stringResource(R.string.loan_calculator_entry), fontWeight = FontWeight.Bold)
-                Tiny(stringResource(R.string.loan_calculator_hint))
-            }
-        }
+        SettingsEntry(
+            title = stringResource(R.string.widget_management_title),
+            description = stringResource(R.string.widget_management_hint),
+            icon = Icons.Outlined.Widgets,
+            onClick = widgetManagement,
+        )
         Spacer(Modifier.height(FolioSpacing.small))
-        PanelCard(Modifier.fillMaxWidth()) {
-            FolioListRow(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = appearanceLanguage,
-            ) {
-                Text(stringResource(R.string.appearance_language), fontWeight = FontWeight.Bold)
-                Tiny(stringResource(R.string.appearance_language_hint))
-            }
+        SettingsEntry(
+            title = stringResource(R.string.price_alert_settings_entry),
+            description = stringResource(R.string.price_alert_settings_hint),
+            icon = Icons.Outlined.NotificationsActive,
+            onClick = priceAlerts,
+        )
+        Spacer(Modifier.height(FolioSpacing.small))
+        SettingsEntry(
+            title = stringResource(R.string.loan_calculator_entry),
+            description = stringResource(R.string.loan_calculator_hint),
+            icon = Icons.Outlined.Calculate,
+            onClick = loanCalculator,
+        )
+        Spacer(Modifier.height(FolioSpacing.small))
+        SettingsEntry(
+            title = stringResource(R.string.appearance_language),
+            description = stringResource(R.string.appearance_language_hint),
+            icon = Icons.Outlined.Palette,
+            onClick = appearanceLanguage,
+        )
+        Spacer(Modifier.height(FolioSpacing.small))
+        SettingsEntry(
+            title = stringResource(R.string.tags),
+            description = stringResource(R.string.tags_hint),
+            icon = Icons.Outlined.Sell,
+            onClick = tags,
+        )
+        Spacer(Modifier.height(FolioSpacing.small))
+        SettingsEntry(
+            title = stringResource(R.string.locations),
+            description = stringResource(R.string.locations_hint),
+            icon = Icons.Outlined.LocationOn,
+            onClick = locations,
+        )
+        Spacer(Modifier.height(FolioSpacing.large))
+        Tiny(stringResource(R.string.local_data_hint))
+    }
+}
+
+@Composable
+private fun SettingsEntry(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    PanelCard(Modifier.fillMaxWidth()) {
+        FolioListRow(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onClick,
+            leading = { SettingsEntryIcon(icon) },
+            trailing = {
+                val direction = LocalLayoutDirection.current
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(FolioIconSize.medium)
+                        .rotate(if (direction == LayoutDirection.Rtl) 180f else 0f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        ) {
+            Text(title, fontWeight = FontWeight.Bold)
+            Tiny(description)
         }
-        Spacer(Modifier.height(10.dp))
-        PanelCard(Modifier.fillMaxWidth()) {
-            FolioListRow(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = tags,
-            ) {
-                Text(stringResource(R.string.tags), fontWeight = FontWeight.Bold)
-                Tiny(stringResource(R.string.tags_hint))
-            }
+    }
+}
+
+@Composable
+private fun SettingsEntryIcon(icon: ImageVector) {
+    Box(
+        modifier = Modifier
+            .size(FolioMinimumTouchTarget)
+            .clip(FolioShapeTokens.medium)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                shape = FolioShapeTokens.medium,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(FolioIconSize.large),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Preview(name = "More menu light", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun SettingsLightPreview() {
+    FolioTheme(theme = AppTheme.LIGHT) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Settings(
+                widgetManagement = {},
+                appearanceLanguage = {},
+                tags = {},
+                locations = {},
+                priceAlerts = {},
+                loanCalculator = {},
+            )
         }
-        Spacer(Modifier.height(10.dp))
-        PanelCard(Modifier.fillMaxWidth()) {
-            FolioListRow(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = locations,
-            ) {
-                Text(stringResource(R.string.locations), fontWeight = FontWeight.Bold)
-                Tiny(stringResource(R.string.locations_hint))
-            }
+    }
+}
+
+@Preview(name = "More menu dark", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun SettingsDarkPreview() {
+    FolioTheme(theme = AppTheme.DARK) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Settings(
+                widgetManagement = {},
+                appearanceLanguage = {},
+                tags = {},
+                locations = {},
+                priceAlerts = {},
+                loanCalculator = {},
+            )
         }
-        Spacer(Modifier.height(20.dp));Tiny(stringResource(R.string.local_data_hint))
     }
 }
 
