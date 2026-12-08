@@ -16,4 +16,6 @@
     <dimen name="widget_asset_price_min_resize_height">132dp</dimen>
     <dimen name="widget_asset_price_max_resize_width">624dp</dimen>
     <dimen name="widget_asset_price_max_resize_height">422dp</dimen>
+    <dimen name="widget_content_horizontal">8dp</dimen>
+    <dimen name="widget_compact_content_vertical">4dp</dimen>
 </resources>

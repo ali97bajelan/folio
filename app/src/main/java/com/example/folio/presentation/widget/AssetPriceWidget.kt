@@ -213,7 +213,7 @@ internal fun AssetPriceWidgetLayout(
             Scaffold(
                 modifier = GlanceModifier.fillMaxSize().cornerRadius(FolioWidgetTokens.Shape.widgetCard),
                 backgroundColor = GlanceTheme.colors.surface,
-                horizontalPadding = FolioSpacing.medium,
+                horizontalPadding = FolioWidgetTokens.Spacing.contentHorizontal,
                 titleBar = {
                     MarketWatchHeader(
                         context = context,
