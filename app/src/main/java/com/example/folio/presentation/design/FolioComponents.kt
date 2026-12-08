@@ -785,6 +785,30 @@ private fun FolioPageFormImeVisibleDarkPreview() {
     FolioPageFormWidthPreview(theme = AppTheme.DARK, imeBottom = 280.dp)
 }
 
+@Preview(name = "Form IME hidden compact light", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun FolioPageFormImeHiddenCompactLightPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.LIGHT)
+}
+
+@Preview(name = "Form IME visible compact light", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun FolioPageFormImeVisibleCompactLightPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.LIGHT, imeBottom = 280.dp)
+}
+
+@Preview(name = "Form IME hidden compact dark", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun FolioPageFormImeHiddenCompactDarkPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.DARK)
+}
+
+@Preview(name = "Form IME visible compact dark", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun FolioPageFormImeVisibleCompactDarkPreview() {
+    FolioPageFormWidthPreview(theme = AppTheme.DARK, imeBottom = 280.dp)
+}
+
 @Composable
 private fun FolioPageFormWidthPreview(theme: AppTheme, imeBottom: Dp = 0.dp) {
     FolioTheme(theme = theme) {

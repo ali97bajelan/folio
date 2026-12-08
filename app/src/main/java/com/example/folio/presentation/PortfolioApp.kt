@@ -3699,6 +3699,30 @@ private fun PortfolioShellCompactDarkPreview() {
     PortfolioShellPreview(AppTheme.DARK, FolioNavigationPresentation.BOTTOM_BAR)
 }
 
+@Preview(name = "Shell medium rail light", showBackground = true, widthDp = 700, heightDp = 900)
+@Composable
+private fun PortfolioShellMediumLightPreview() {
+    PortfolioShellPreview(AppTheme.LIGHT, FolioNavigationPresentation.START_RAIL)
+}
+
+@Preview(name = "Shell medium rail dark", showBackground = true, widthDp = 700, heightDp = 900)
+@Composable
+private fun PortfolioShellMediumDarkPreview() {
+    PortfolioShellPreview(AppTheme.DARK, FolioNavigationPresentation.START_RAIL)
+}
+
+@Preview(name = "Shell compact height light", showBackground = true, widthDp = 800, heightDp = 400)
+@Composable
+private fun PortfolioShellCompactHeightLightPreview() {
+    PortfolioShellPreview(AppTheme.LIGHT, FolioNavigationPresentation.BOTTOM_BAR)
+}
+
+@Preview(name = "Shell compact height dark", showBackground = true, widthDp = 800, heightDp = 400)
+@Composable
+private fun PortfolioShellCompactHeightDarkPreview() {
+    PortfolioShellPreview(AppTheme.DARK, FolioNavigationPresentation.BOTTOM_BAR)
+}
+
 @Preview(name = "Shell wide rail light", showBackground = true, widthDp = 1024, heightDp = 768)
 @Composable
 private fun PortfolioShellWideLightPreview() {
@@ -3709,6 +3733,12 @@ private fun PortfolioShellWideLightPreview() {
 @Composable
 private fun PortfolioShellWideDarkPreview() {
     PortfolioShellPreview(AppTheme.DARK, FolioNavigationPresentation.START_RAIL)
+}
+
+@Preview(name = "Shell wide rail Persian RTL", showBackground = true, widthDp = 1024, heightDp = 768, locale = "fa")
+@Composable
+private fun PortfolioShellWidePersianPreview() {
+    PortfolioShellPreview(AppTheme.LIGHT, FolioNavigationPresentation.START_RAIL)
 }
 
 @Preview(name = "Shell child route", showBackground = true, widthDp = 1024, heightDp = 768)
