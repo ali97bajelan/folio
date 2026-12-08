@@ -577,7 +577,7 @@ private fun PriceAlertConditionSelector(
             )
             Text(
                 text = optionText,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
