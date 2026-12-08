@@ -137,6 +137,19 @@ object FolioControlSize {
     val segmentedVisualHeight = 32.dp
 }
 
+object FolioMarketLookupTokens {
+    val resultRowHeight = 64.dp
+    val maxTickerWidth = 96.dp
+    val metadataGap = 2.dp
+}
+
+object FolioChartTokens {
+    val allocationRingDiameter = 132.dp
+    val allocationRingStrokeWidth = 18.dp
+    val allocationLegendMarkerSize = 9.dp
+    val allocationValueMaxWidth = 88.dp
+}
+
 object FolioWidgetTokens {
     object Spacing {
         val contentHorizontal = FolioSpacing.small

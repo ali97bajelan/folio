@@ -105,6 +105,13 @@ Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the orde
 | `FolioSpacing.segmentedItemGap` | 2dp |
 | `FolioSpacing.segmentedLabelInset` | 2dp |
 | `FolioControlSize.segmentedVisualHeight` | 32dp |
+| `FolioMarketLookupTokens.resultRowHeight` | 64dp |
+| `FolioMarketLookupTokens.maxTickerWidth` | 96dp |
+| `FolioMarketLookupTokens.metadataGap` | 2dp |
+| `FolioChartTokens.allocationRingDiameter` | 132dp |
+| `FolioChartTokens.allocationRingStrokeWidth` | 18dp |
+| `FolioChartTokens.allocationLegendMarkerSize` | 9dp |
+| `FolioChartTokens.allocationValueMaxWidth` | 88dp |
 | `FolioIconSize.small` | 16dp |
 | `FolioIconSize.medium` | 20dp |
 | `FolioIconSize.large` | 24dp |
@@ -118,6 +125,8 @@ Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the orde
 | `FolioElevation.level2` | 3dp |
 | `FolioMotion.SHORT_MILLIS` | 150ms |
 | `FolioMotion.MEDIUM_MILLIS` | 250ms |
+
+`FolioMarketLookupTokens` groups market picker row sizing, and `FolioChartTokens` groups allocation chart geometry. Use these named values for their component roles instead of inline dimensions.
 
 `FolioShapes` maps Material shape roles to these corner tokens: `extraSmall` uses `small`; `small` and `medium` use `medium`; `large` and `extraLarge` use `large`. `FolioCard` uses the large token and the elevation levels for default, pressed/focused, and hovered/dragged states.
 
@@ -235,7 +244,7 @@ User-facing labels and messages are Android string resources, read with `stringR
 
 Use the sign plus `LocalFolioSemanticColors.current.gain` or `.loss` for financial direction. Use `.warning` for stale or attention state. Keep the number, label, or status text visible alongside that color.
 
-`AllocationCakeChart` takes its ordered colors from `allocationSeries`, wraps only when there are more slices than colors, and repeats the same color in the legend. `PortfolioAllocationRow` uses the same ordered series in Glance. Keep allocation color identity stable within one chart and use the matching legend label. The chart and shared series are in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) and [FolioTokens.kt](../app/src/main/java/com/example/folio/presentation/design/FolioTokens.kt).
+`AllocationCakeChart` takes its ordered colors from `allocationSeries`, wraps only when there are more slices than colors, and repeats the same color in the legend. Its ring diameter and stroke width use `FolioChartTokens`. `PortfolioAllocationRow` uses the same ordered series in Glance. Keep allocation color identity stable within one chart and use the matching legend label. The chart and shared series are in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) and [FolioTokens.kt](../app/src/main/java/com/example/folio/presentation/design/FolioTokens.kt).
 
 Unavailable values use the localized `unavailable` resource in portfolio screens and widgets. The portfolio widget has a distinct masked-total state (`••••`). Market-watch rows expose refresh failure, unsupported quote, stale freshness, and cached quote age; stale/error status uses the warning role and the row accessibility description contains the instrument, state, price, and change. Alert flows explain waiting for a quote or a stale/source condition inline. See [AssetPriceWidget.kt](../app/src/main/java/com/example/folio/presentation/widget/AssetPriceWidget.kt), [WidgetLayout.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetLayout.kt), and [PriceAlertEditor.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertEditor.kt).
 
@@ -336,14 +345,9 @@ A picker image/layout is a static sample. It does not run the widget's loading, 
 
 ## Observed exceptions and open decisions
 
-These notes distinguish established conventions, observed exceptions, and unresolved decisions.
+This section records any remaining exceptions and open decisions.
 
-- **Established selection default:** `FolioSegmentedSelector` supplies the filled `AssetStatusSelector` visual pattern for persistent mutually exclusive controls. Its default uses equal segment weights. `AssetStatusSelector` keeps 0.8/1/1.3 weights for its three labels; the asset form category selector uses custom marker-and-label content; and `PriceAlertConditionSelector` retains directional markers through `optionContent`. Compact currency and history selectors use `expandToWidth = false`: a 32dp-minimum `primaryContainer` tile on a transparent row with 48dp hit targets. `FolioChoiceChips` remains for alert percentage action suggestions, while multi-select tags and action chips remain Material chips. Dropdowns and searchable pickers are separate selection patterns. See the asset form in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt), alert selector in [PriceAlertEditor.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertEditor.kt), and widget selectors in [WidgetConfigurationScreen.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetConfigurationScreen.kt).
-- **Observed direct Material card and local dimensions:** [WidgetManagementScreen.kt](../app/src/main/java/com/example/folio/presentation/widget/WidgetManagementScreen.kt) uses native Cards with `surfaceContainerLow` and values such as 20dp and 12dp padding; the general shared card remains `FolioCard` with `surfaceVariant`. [AddAssetMarketLookupField.kt](../app/src/main/java/com/example/folio/presentation/components/AddAssetMarketLookupField.kt) has its own 64dp result row and 96dp ticker width; the portfolio chart in [PortfolioApp.kt](../app/src/main/java/com/example/folio/presentation/PortfolioApp.kt) uses chart-specific diameter and stroke sizes. These are existing local layouts, not entries in the shared spacing scale.
-- **Established financial formatting default:** use `financialNumberFormat`, `formatFinancialNumber`, or `financialPercentFormat` from [FinancialFormatters.kt](../app/src/main/java/com/example/folio/util/FinancialFormatters.kt) with the active app/widget locale. Shared behavior is Latin digits and `HALF_UP` rounding by default; each domain must still choose meaningful precision, grouping, units, and sign behavior. Existing truncation, provider precision, percent-point values, and formula notation are intentional domain policies documented above.
-- **Established success feedback default:** `FolioMessageKind.Success` in [FolioComponents.kt](../app/src/main/java/com/example/folio/presentation/design/FolioComponents.kt) uses `MaterialTheme.colorScheme.secondary` for message text. Apply it to completed operations with explicit confirmation copy; keep `Info` for context and attention notices. Saved and deleted alert notices in [PriceAlertsScreen.kt](../app/src/main/java/com/example/folio/presentation/alert/PriceAlertsScreen.kt) are the production reference.
 - **Open — wide-screen and insets behavior:** phone navigation, page scrolling, and form IME padding are implemented, but the app has no shared tablet/foldable navigation, custom inset, or window-size breakpoint policy.
-- **Established motion and sheet defaults:** use `FolioMotion.SHORT_MILLIS` for small state transitions and `FolioMotion.MEDIUM_MILLIS` for content-size changes. Material `ModalBottomSheet` keeps its native show/hide and drag motion; use the add-location sheet as the direct-Material reference and add a Folio wrapper only after the behavior recurs.
 
 ### Audit evidence
 

@@ -21,10 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.example.folio.R
 import com.example.folio.data.network.Instrument
 import com.example.folio.presentation.design.FolioFinancialValue
+import com.example.folio.presentation.design.FolioMarketLookupTokens
+import com.example.folio.presentation.design.FolioSpacing
 
 internal enum class AddAssetMarketLookupAnchor {
     NAME,
@@ -82,22 +83,22 @@ internal fun AddAssetMarketLookupMenu(
                         )
                         InstrumentSearchStatus.RESULTS -> state.instruments.forEach { instrument ->
                             DropdownMenuItem(
-                                modifier = Modifier.heightIn(min = RESULT_ROW_HEIGHT),
+                                modifier = Modifier.heightIn(min = FolioMarketLookupTokens.resultRowHeight),
                                 text = {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(FolioSpacing.medium),
                                     ) {
                                         FolioFinancialValue(
                                             value = instrument.symbol,
-                                            modifier = Modifier.widthIn(max = MAX_TICKER_WIDTH),
+                                            modifier = Modifier.widthIn(max = FolioMarketLookupTokens.maxTickerWidth),
                                             style = MaterialTheme.typography.titleSmall,
                                             maxLines = 1,
                                         )
                                         Column(
                                             modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            verticalArrangement = Arrangement.spacedBy(FolioMarketLookupTokens.metadataGap),
                                         ) {
                                             Text(
                                                 text = instrument.name,
@@ -128,9 +129,7 @@ internal fun AddAssetMarketLookupMenu(
     }
 }
 
-private val RESULT_ROW_HEIGHT = 64.dp
-private val MAX_TICKER_WIDTH = 96.dp
 private const val MAX_VISIBLE_RESULTS = 3
-private val MENU_VERTICAL_PADDING = 16.dp
-private val MAX_MENU_HEIGHT = RESULT_ROW_HEIGHT * MAX_VISIBLE_RESULTS + MENU_VERTICAL_PADDING
+private val MAX_MENU_HEIGHT =
+    FolioMarketLookupTokens.resultRowHeight * MAX_VISIBLE_RESULTS + FolioSpacing.large
 private const val MIN_QUERY_LENGTH = 2

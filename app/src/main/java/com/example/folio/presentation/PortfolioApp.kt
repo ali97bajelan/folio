@@ -1028,9 +1028,9 @@ private fun AllocationCakeChart(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(FolioSpacing.medium),
     ) {
-        Box(Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(FolioChartTokens.allocationRingDiameter), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                val strokeWidth = 18.dp.toPx()
+                val strokeWidth = FolioChartTokens.allocationRingStrokeWidth.toPx()
                 val inset = strokeWidth / 2
                 val diameter = size.minDimension - strokeWidth
                 val arcSize = androidx.compose.ui.geometry.Size(diameter, diameter)
@@ -1092,7 +1092,7 @@ private fun AllocationCakeChart(
                     Surface(
                         color = colors[index % colors.size],
                         shape = FolioShapeTokens.pill,
-                    ) { Spacer(Modifier.size(9.dp)) }
+                    ) { Spacer(Modifier.size(FolioChartTokens.allocationLegendMarkerSize)) }
                     Column(Modifier.weight(1f)) {
                         Text(
                             typeLabel(slice.assetType),
@@ -1108,7 +1108,7 @@ private fun AllocationCakeChart(
                         color = colors[index % colors.size],
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.widthIn(max = 88.dp),
+                        modifier = Modifier.widthIn(max = FolioChartTokens.allocationValueMaxWidth),
                         isolateDirection = false,
                     )
                 }

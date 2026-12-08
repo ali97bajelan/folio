@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,7 +31,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -41,6 +38,8 @@ import com.example.folio.FolioApplication
 import com.example.folio.R
 import com.example.folio.data.widget.WidgetConfiguration
 import com.example.folio.data.widget.WidgetKind
+import com.example.folio.presentation.design.FolioCard
+import com.example.folio.presentation.design.FolioSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -131,8 +130,8 @@ internal fun WidgetManagementScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(FolioSpacing.large),
+        verticalArrangement = Arrangement.spacedBy(FolioSpacing.medium),
     ) {
         Text(
             text = stringResource(R.string.widget_management_hint),
@@ -140,13 +139,9 @@ internal fun WidgetManagementScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
+        FolioCard(modifier = Modifier.fillMaxWidth()) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
             ) {
                 Text(
                     text = stringResource(R.string.widget_management_asset_price_name),
@@ -166,13 +161,9 @@ internal fun WidgetManagementScreen(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
+        FolioCard(modifier = Modifier.fillMaxWidth()) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
             ) {
                 Text(
                     text = stringResource(R.string.widget_management_portfolio_name),
@@ -192,7 +183,7 @@ internal fun WidgetManagementScreen(
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(FolioSpacing.extraSmall))
         Text(
             text = stringResource(R.string.widget_installed_title),
             style = MaterialTheme.typography.titleLarge,
@@ -200,7 +191,7 @@ internal fun WidgetManagementScreen(
 
         when {
             isLoading -> CircularProgressIndicator()
-            loadError -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            loadError -> Column(verticalArrangement = Arrangement.spacedBy(FolioSpacing.small)) {
                 Text(
                     text = stringResource(R.string.widget_management_error),
                     color = MaterialTheme.colorScheme.error,
@@ -228,13 +219,9 @@ private fun ManagedWidgetCard(
     onConfigure: () -> Unit,
 ) {
     val context = LocalContext.current
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
+    FolioCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(FolioSpacing.small),
         ) {
             Row(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.weight(1f)) {
