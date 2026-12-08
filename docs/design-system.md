@@ -112,6 +112,10 @@ Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the orde
 | `FolioChartTokens.allocationRingStrokeWidth` | 18dp |
 | `FolioChartTokens.allocationLegendMarkerSize` | 9dp |
 | `FolioChartTokens.allocationValueMaxWidth` | 88dp |
+| `FolioWindowTokens.Navigation.railMinWidth` | 600dp |
+| `FolioWindowTokens.Navigation.railMinHeight` | 480dp |
+| `FolioWindowTokens.Content.standardMaxWidth` | 840dp |
+| `FolioWindowTokens.Content.formMaxWidth` | 600dp |
 | `FolioIconSize.small` | 16dp |
 | `FolioIconSize.medium` | 20dp |
 | `FolioIconSize.large` | 24dp |
@@ -126,7 +130,7 @@ Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the orde
 | `FolioMotion.SHORT_MILLIS` | 150ms |
 | `FolioMotion.MEDIUM_MILLIS` | 250ms |
 
-`FolioMarketLookupTokens` groups market picker row sizing, and `FolioChartTokens` groups allocation chart geometry. Use these named values for their component roles instead of inline dimensions.
+`FolioMarketLookupTokens` groups market picker row sizing, `FolioChartTokens` groups allocation chart geometry, and `FolioWindowTokens` groups app-window navigation thresholds and page-width limits. Use these named values for their component roles instead of inline dimensions.
 
 `FolioShapes` maps Material shape roles to these corner tokens: `extraSmall` uses `small`; `small` and `medium` use `medium`; `large` and `extraLarge` use `large`. `FolioCard` uses the large token and the elevation levels for default, pressed/focused, and hovered/dragged states.
 
@@ -183,7 +187,7 @@ Use `FolioTopBar` on child routes. Its back callback should follow the destinati
 
 Use `FolioCard` for repeated card surfaces and `FolioListRow` for aligned row content and row actions. For bounded content and form/detail pages, the `FolioPage` column is the established shell. There is no shared lazy-list wrapper; `MarketInstrumentPicker` uses `LazyColumn` for search results. For a large or unbounded collection, use a lazy container appropriate to the screen and keep each row on the shared components rather than copying the current small-list loops.
 
-No app-wide wide-window navigation or custom insets abstraction is defined. The bottom navigation and `FolioPage` scrolling are the current phone layout. Treat a tablet/foldable two-pane arrangement as a separate design decision; do not invent a breakpoint from widget sizes.
+`FolioWindowLayoutPolicy` in [FolioWindowLayoutPolicy.kt](../app/src/main/java/com/example/folio/presentation/window/FolioWindowLayoutPolicy.kt) resolves the usable region after safe insets and separating or fully occluding folds, then selects bottom navigation below 600dp width or 480dp height and a start rail otherwise. `FolioWindowTokens` defines the 600dp rail width, 480dp rail height, 840dp standard-page maximum, and 600dp form maximum. The policy and live window/fold source are in place; shell integration and page-width constraints remain pending.
 
 ### Forms and validation
 
@@ -256,7 +260,7 @@ Unavailable values use the localized `unavailable` resource in portfolio screens
 - Keep text in `sp` through Material typography roles and `FolioWidgetTokens.Type`. Preserve line limits and ellipsis only where the content remains understandable; test longer localized labels and financial values.
 - Use `FolioFinancialValue`/`isolateFinancialText` for financial values in RTL layouts. The chart has a screen-specific semantics summary, previous/next accessibility actions, focus support, and arrow/Home/End key handling in `PortfolioApp.chartNavigation`.
 - Use `KeyboardOptions` for the intended input type. No shared keyboard-focus traversal pattern is defined beyond the chart's explicit focus support.
-- `FolioPage` wraps page actions with `FlowRow`, and several widget layouts branch on actual `LocalSize`. The app has no shared phone/tablet breakpoint or wide-window navigation pattern.
+- `FolioPage` wraps page actions with `FlowRow`, and several widget layouts branch on actual `LocalSize`. `FolioWindowLayoutPolicy` now provides the shared app-window navigation decision; the current shell still needs to consume it.
 
 The Compose color and token tests do not prove contrast for every foreground/background pair. Visually check text and controls in both appearance modes, confirm TalkBack labels and state announcements, and check touch bounds, large font scale, RTL, small widths, and keyboard overlap on device. For wide layouts, agree on the navigation and pane behavior before selecting a breakpoint.
 
@@ -347,7 +351,7 @@ A picker image/layout is a static sample. It does not run the widget's loading, 
 
 This section records any remaining exceptions and open decisions.
 
-- **Open — wide-screen and insets behavior:** phone navigation, page scrolling, and form IME padding are implemented, but the app has no shared tablet/foldable navigation, custom inset, or window-size breakpoint policy.
+- **In progress — wide-screen and insets behavior:** T2 adds a window/fold resolver, live window/fold input, shared thresholds, and unit cases; post-change test execution is pending because dependency resolution is unavailable. Navigation shell integration, page constraints, and explicit inset ownership remain for T3–T6.
 
 ### Audit evidence
 

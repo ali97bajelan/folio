@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -3552,4 +3553,43 @@ private fun <T> SingleChoiceRow(
     onSelected = select,
     optionLabel = render,
 )
+
+@Preview(name = "Shell compact light", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun PortfolioShellCompactLightPreview() {
+    PortfolioShellCompactPreview(theme = AppTheme.LIGHT)
+}
+
+@Preview(name = "Shell compact dark", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun PortfolioShellCompactDarkPreview() {
+    PortfolioShellCompactPreview(theme = AppTheme.DARK)
+}
+
+@Composable
+private fun PortfolioShellCompactPreview(theme: AppTheme) {
+    FolioTheme(theme = theme) {
+        Scaffold(
+            topBar = { FolioBrandTopBar(sectionTitle = stringResource(R.string.dashboard_title)) },
+            bottomBar = { AppNavigationBar(currentRoute = "dashboard", onNavigate = {}) },
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier.fillMaxSize().padding(paddingValues).padding(FolioSpacing.large),
+                verticalArrangement = Arrangement.spacedBy(FolioSpacing.medium),
+            ) {
+                Text(
+                    text = "Portfolio overview",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                FolioCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Current value and recent movement",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+    }
+}
 

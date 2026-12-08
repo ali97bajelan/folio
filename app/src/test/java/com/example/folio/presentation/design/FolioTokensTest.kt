@@ -50,5 +50,9 @@ class FolioTokensTest {
         assertEquals(48.dp, FolioMinimumTouchTarget)
         assertEquals(150, FolioMotion.SHORT_MILLIS)
         assertEquals(250, FolioMotion.MEDIUM_MILLIS)
+        assertEquals(600.dp, FolioWindowTokens.Navigation.railMinWidth)
+        assertEquals(480.dp, FolioWindowTokens.Navigation.railMinHeight)
+        assertEquals(840.dp, FolioWindowTokens.Content.standardMaxWidth)
+        assertEquals(600.dp, FolioWindowTokens.Content.formMaxWidth)
     }
 }

@@ -150,6 +150,18 @@ object FolioChartTokens {
     val allocationValueMaxWidth = 88.dp
 }
 
+object FolioWindowTokens {
+    object Navigation {
+        val railMinWidth = 600.dp
+        val railMinHeight = 480.dp
+    }
+
+    object Content {
+        val standardMaxWidth = 840.dp
+        val formMaxWidth = 600.dp
+    }
+}
+
 object FolioWidgetTokens {
     object Spacing {
         val contentHorizontal = FolioSpacing.small
