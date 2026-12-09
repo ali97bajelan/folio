@@ -1240,13 +1240,40 @@ private fun PortfolioValue(
     val total = if (currency == PortfolioCodes.USD) dash.usdTotal else dash.tomanTotal
     val alternateTotal = if (currency == PortfolioCodes.USD) compact(dash.tomanTotal) else wholeUsd(dash.usdTotal)
     Spacer(Modifier.height(FolioSpacing.small))
-    FolioFinancialValue(
-        value = if (currency == PortfolioCodes.USD) wholeUsd(total) else compact(total),
-        style = MaterialTheme.typography.headlineLarge,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        isolateDirection = false,
-    )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val showBadgeInline = changeBadge != null &&
+            this.maxWidth >= FolioDashboardTokens.inlineChangeBadgeMinWidth
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(FolioSpacing.small),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FolioFinancialValue(
+                    value = if (currency == PortfolioCodes.USD) wholeUsd(total) else compact(total),
+                    modifier = if (showBadgeInline) Modifier.weight(1f) else Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    isolateDirection = false,
+                )
+                if (showBadgeInline) {
+                    PortfolioChangeBadge(changeBadge, currency)
+                }
+            }
+            if (!showBadgeInline) {
+                changeBadge?.let {
+                    Spacer(Modifier.height(FolioSpacing.extraSmall))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        PortfolioChangeBadge(it, currency)
+                    }
+                }
+            }
+        }
+    }
     Spacer(Modifier.height(FolioSpacing.extraSmall))
     FolioFinancialValue(
         value = "≈ $alternateTotal",
@@ -1271,46 +1298,6 @@ private fun PortfolioValue(
                 ),
             ),
         )
-        changeBadge?.let { change ->
-            val semanticColors = LocalFolioSemanticColors.current
-            val changeColor = when (change.amount.signum()) {
-                -1 -> semanticColors.loss
-                1 -> semanticColors.gain
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            val changeContainer = when (change.amount.signum()) {
-                -1 -> semanticColors.lossContainer
-                1 -> semanticColors.gainContainer
-                else -> MaterialTheme.colorScheme.surface
-            }
-            Surface(color = changeContainer, shape = FolioShapeTokens.pill) {
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = FolioSpacing.small,
-                        vertical = FolioSpacing.extraSmall,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = when (change.amount.signum()) {
-                            -1 -> "↘"
-                            1 -> "↗"
-                            else -> "→"
-                        },
-                        color = changeColor,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = portfolioChangeBadgeText(change, currency),
-                        color = changeColor,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
     }
 
     if (dash.missing > 0) {
@@ -1321,6 +1308,48 @@ private fun PortfolioValue(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(horizontal = FolioSpacing.small, vertical = FolioSpacing.extraSmall),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PortfolioChangeBadge(change: PortfolioChange, currency: String) {
+    val semanticColors = LocalFolioSemanticColors.current
+    val changeColor = when (change.amount.signum()) {
+        -1 -> semanticColors.loss
+        1 -> semanticColors.gain
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val changeContainer = when (change.amount.signum()) {
+        -1 -> semanticColors.lossContainer
+        1 -> semanticColors.gainContainer
+        else -> MaterialTheme.colorScheme.surface
+    }
+    Surface(color = changeContainer, shape = FolioShapeTokens.pill) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = FolioSpacing.small,
+                vertical = FolioSpacing.extraSmall,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = when (change.amount.signum()) {
+                    -1 -> "↘"
+                    1 -> "↗"
+                    else -> "→"
+                },
+                color = changeColor,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = portfolioChangeBadgeText(change, currency),
+                color = changeColor,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }

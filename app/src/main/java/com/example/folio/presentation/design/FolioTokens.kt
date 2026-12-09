@@ -150,6 +150,10 @@ object FolioChartTokens {
     val allocationValueMaxWidth = 88.dp
 }
 
+object FolioDashboardTokens {
+    val inlineChangeBadgeMinWidth = 300.dp
+}
+
 object FolioWindowTokens {
     object Navigation {
         val railMinWidth = 600.dp

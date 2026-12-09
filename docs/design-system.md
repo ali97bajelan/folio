@@ -121,6 +121,7 @@ Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the orde
 | `FolioChartTokens.allocationRingStrokeWidth` | 18dp |
 | `FolioChartTokens.allocationLegendMarkerSize` | 9dp |
 | `FolioChartTokens.allocationValueMaxWidth` | 88dp |
+| `FolioDashboardTokens.inlineChangeBadgeMinWidth` | 300dp |
 | `FolioWindowTokens.Navigation.railMinWidth` | 600dp |
 | `FolioWindowTokens.Navigation.railMinHeight` | 480dp |
 | `FolioWindowTokens.Content.standardMaxWidth` | 840dp |
@@ -139,7 +140,7 @@ Use the named Compose tokens in `FolioTokens.kt`; `FolioSpacing.all` is the orde
 | `FolioMotion.SHORT_MILLIS` | 150ms |
 | `FolioMotion.MEDIUM_MILLIS` | 250ms |
 
-`FolioMarketLookupTokens` groups market picker row sizing, `FolioChartTokens` groups allocation chart geometry, and `FolioWindowTokens` groups app-window navigation thresholds and page-width limits. Use these named values for their component roles instead of inline dimensions.
+`FolioMarketLookupTokens` groups market picker row sizing, `FolioChartTokens` groups allocation chart geometry, `FolioDashboardTokens` groups dashboard-specific responsive layout thresholds, and `FolioWindowTokens` groups app-window navigation thresholds and page-width limits. Use these named values for their component roles instead of inline dimensions.
 
 `FolioShapes` maps Material shape roles to these corner tokens: `extraSmall` uses `small`; `small` and `medium` use `medium`; `large` and `extraLarge` use `large`. `FolioCard` uses the large token and the elevation levels for default, pressed/focused, and hovered/dragged states.
 
