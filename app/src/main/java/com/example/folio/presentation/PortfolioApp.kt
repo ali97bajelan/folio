@@ -1275,40 +1275,47 @@ private fun PortfolioValue(
         }
     }
     Spacer(Modifier.height(FolioSpacing.extraSmall))
-    FolioFinancialValue(
-        value = "≈ $alternateTotal",
-        color = MaterialTheme.colorScheme.tertiary,
-        style = MaterialTheme.typography.bodyMedium,
-        maxLines = 1,
-        isolateDirection = false,
-    )
-
-    Spacer(Modifier.height(FolioSpacing.large))
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
     ) {
-        Pill(
-            text = isolateFinancialText(
-                pluralStringResource(
-                    R.plurals.dashboard_asset_count_badge,
-                    dash.rows.size,
-                    dash.rows.size,
-                ),
-            ),
-        )
-    }
-
-    if (dash.missing > 0) {
-        Spacer(Modifier.height(FolioSpacing.medium))
-        Surface(color = MaterialTheme.colorScheme.errorContainer, shape = FolioShapeTokens.medium) {
-            Text(
-                pluralStringResource(R.plurals.assets_waiting_for_price, dash.missing, dash.missing),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(horizontal = FolioSpacing.small, vertical = FolioSpacing.extraSmall),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FolioFinancialValue(
+                value = "≈ $alternateTotal",
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.tertiary,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                isolateDirection = false,
             )
+            Pill(
+                text = isolateFinancialText(
+                    pluralStringResource(
+                        R.plurals.dashboard_asset_count_badge,
+                        dash.rows.size,
+                        dash.rows.size,
+                    ),
+                ),
+            )
+        }
+        if (dash.missing > 0) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = FolioShapeTokens.medium) {
+                    Text(
+                        pluralStringResource(R.plurals.assets_waiting_for_price, dash.missing, dash.missing),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = FolioSpacing.small, vertical = FolioSpacing.extraSmall),
+                    )
+                }
+            }
         }
     }
 }
