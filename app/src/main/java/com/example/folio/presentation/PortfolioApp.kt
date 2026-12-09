@@ -910,6 +910,7 @@ private fun Page(
     action: (@Composable () -> Unit)? = null,
     showHeading: Boolean = true,
     contentMaxWidth: Dp = FolioWindowTokens.Content.standardMaxWidth,
+    contentTopPadding: Dp = FolioSpacing.large,
     contentTopSpacing: Dp = FolioSpacing.extraLarge,
     content: @Composable ColumnScope.() -> Unit,
 ) = FolioPage(
@@ -920,6 +921,7 @@ private fun Page(
     actionAlignment = actionAlignment,
     actions = action,
     contentMaxWidth = contentMaxWidth,
+    contentTopPadding = contentTopPadding,
     contentTopSpacing = contentTopSpacing,
     content = content,
 )
@@ -968,6 +970,8 @@ private fun Dashboard(
     Page(
         title = stringResource(R.string.dashboard_title),
         showHeading = false,
+        contentTopPadding = FolioSpacing.medium,
+        contentTopSpacing = FolioSpacing.medium,
         action = {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -3471,7 +3475,8 @@ private fun Settings(
         title = stringResource(R.string.nav_more),
         subtitle = null,
         showHeading = false,
-        contentTopSpacing = FolioSpacing.small,
+        contentTopPadding = FolioSpacing.medium,
+        contentTopSpacing = 0.dp,
     ) {
         SettingsEntry(
             title = stringResource(R.string.widget_management_title),

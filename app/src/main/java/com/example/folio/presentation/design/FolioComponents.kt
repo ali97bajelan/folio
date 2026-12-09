@@ -91,6 +91,7 @@ fun FolioPage(
     showHeading: Boolean = true,
     actionAlignment: Alignment.Horizontal = Alignment.End,
     actions: (@Composable () -> Unit)? = null,
+    contentTopPadding: Dp = FolioSpacing.large,
     contentTopSpacing: Dp = FolioSpacing.extraLarge,
     footer: (@Composable () -> Unit)? = null,
     /** Maximum page width, including the page gutters and fixed footer. */
@@ -107,7 +108,7 @@ fun FolioPage(
                 .widthIn(max = contentMaxWidth)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = FolioSpacing.large, vertical = FolioSpacing.large),
+                .padding(start = FolioSpacing.large, top = contentTopPadding, end = FolioSpacing.large, bottom = FolioSpacing.large),
         ) {
             if (showHeading) {
                 Column {
@@ -128,7 +129,7 @@ fun FolioPage(
                 }
             }
             if (actions != null) {
-                Spacer(Modifier.height(FolioSpacing.small))
+                if (showHeading) Spacer(Modifier.height(FolioSpacing.small))
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(FolioSpacing.medium, actionAlignment),
