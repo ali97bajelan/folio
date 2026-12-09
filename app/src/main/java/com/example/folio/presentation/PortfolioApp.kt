@@ -965,6 +965,7 @@ private fun Dashboard(
     val dash by vm.dashboard.collectAsStateWithLifecycle()
     val history by vm.portfolioHistory.collectAsStateWithLifecycle()
     val assetTypeHistory by vm.assetTypeHistory.collectAsStateWithLifecycle()
+    val historyWindowEnd = remember(history) { Instant.now() }
     var displayCurrency by rememberSaveable { mutableStateOf(PortfolioCodes.IRT) }
 
     Page(
@@ -1019,14 +1020,16 @@ private fun Dashboard(
                     ),
                 )
                 Column(Modifier.padding(FolioSpacing.large)) {
-                    PortfolioValue(dash, history, displayCurrency) {
+                    PortfolioValue(dash, history, historyWindowEnd, displayCurrency) {
                         displayCurrency = it
                     }
                 }
             }
         }
         Spacer(Modifier.height(FolioSpacing.medium))
-        PanelCard(Modifier.fillMaxWidth()) { PortfolioHistoryChart(history, displayCurrency) }
+        PanelCard(Modifier.fillMaxWidth()) {
+            PortfolioHistoryChart(history, displayCurrency, historyWindowEnd)
+        }
         Spacer(Modifier.height(FolioSpacing.medium))
         PanelCard(Modifier.fillMaxWidth()) {
             AllocationCakeChart(
@@ -1218,11 +1221,12 @@ private fun AllocationCakeChart(
 private fun PortfolioValue(
     dash: DashboardData,
     history: List<PortfolioHistoryPoint>,
+    historyWindowEnd: Instant,
     currency: String,
     onCurrencyChange: (String) -> Unit,
 ) = Column {
-    val changeBadge = remember(history, currency) {
-        calculatePortfolioChange(history, currency)
+    val changeBadge = remember(history, currency, historyWindowEnd) {
+        calculatePortfolioChange(history, currency, historyWindowEnd)
     }
     Row(
         Modifier.fillMaxWidth(),
@@ -1374,16 +1378,17 @@ private data class PortfolioChange(
 private fun calculatePortfolioChange(
     history: List<PortfolioHistoryPoint>,
     currency: String,
+    now: Instant,
 ): PortfolioChange? {
-    val latest = history.lastOrNull() ?: return null
-    val previous = history.dropLast(1).lastOrNull { point ->
-        val value = if (currency == PortfolioCodes.USD) point.usdValue else point.tomanValue
-        value.signum() > 0
-    } ?: return null
-    val previousValue = if (currency == PortfolioCodes.USD) previous.usdValue else previous.tomanValue
-    val latestValue = if (currency == PortfolioCodes.USD) latest.usdValue else latest.tomanValue
+    val points = portfolioHistoryPoints(history, currency, HistoryRange.DAY, now)
+    if (points.size < 2) return null
+
+    val previousValue = points.first().second
+    if (previousValue.signum() <= 0) return null
+    val latestValue = points.last().second
     val amount = latestValue.subtract(previousValue)
-    val percentage = amount.multiply(BigDecimal("100")).divide(previousValue, 1, RoundingMode.HALF_UP)
+    val percentage = amount.divide(previousValue, 6, RoundingMode.HALF_UP)
+        .multiply(BigDecimal("100"))
     return PortfolioChange(amount, percentage)
 }
 
@@ -1531,6 +1536,16 @@ private fun Modifier.chartNavigation(
 }
 
 private enum class HistoryRange(val duration: Duration?) { DAY(Duration.ofDays(1)), WEEK(Duration.ofDays(7)), MONTH(Duration.ofDays(30)), ALL(null) }
+
+private fun portfolioHistoryPoints(
+    history: List<PortfolioHistoryPoint>,
+    currency: String,
+    range: HistoryRange,
+    now: Instant,
+): List<Pair<Instant, BigDecimal>> = history
+    .filter { range.duration?.let { duration -> !it.capturedAt.isBefore(now.minus(duration)) } ?: true }
+    .map { it.capturedAt to if (currency == PortfolioCodes.USD) it.usdValue else it.tomanValue }
+
 @Composable private fun chartValue(value: BigDecimal, currency: String) =
     if (currency == PortfolioCodes.USD) wholeUsd(value) else compact(value)
 @Composable
@@ -1553,13 +1568,15 @@ private fun HistoryRangeSelector(selected: HistoryRange, onSelected: (HistoryRan
     )
 
 @Composable
-private fun PortfolioHistoryChart(history: List<PortfolioHistoryPoint>, currency: String) {
+private fun PortfolioHistoryChart(
+    history: List<PortfolioHistoryPoint>,
+    currency: String,
+    now: Instant,
+) {
     var range by rememberSaveable { mutableStateOf(HistoryRange.MONTH) }
     var selectedAt by rememberSaveable { mutableStateOf<Long?>(null) }
-    val now = remember(history) { Instant.now() }
-    val points = remember(history, range, currency) {
-        history.filter { range.duration?.let { duration -> !it.capturedAt.isBefore(now.minus(duration)) } ?: true }
-            .map { it.capturedAt to if (currency == PortfolioCodes.USD) it.usdValue else it.tomanValue }
+    val points = remember(history, range, currency, now) {
+        portfolioHistoryPoints(history, currency, range, now)
     }
     Row(
         Modifier.fillMaxWidth(),
