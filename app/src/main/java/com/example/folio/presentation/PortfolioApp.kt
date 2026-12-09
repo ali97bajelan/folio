@@ -1734,7 +1734,11 @@ private fun AssetRowItem(row: AssetRow, open: (Long) -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall)) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(FolioSpacing.extraSmall),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             text = isolateFinancialText(row.asset.symbol),
                             style = MaterialTheme.typography.titleMedium,
@@ -1745,6 +1749,7 @@ private fun AssetRowItem(row: AssetRow, open: (Long) -> Unit) {
                         )
                         Text(
                             text = row.asset.name,
+                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
